@@ -1,0 +1,4 @@
+import esbuild from 'esbuild';
+const options = { entryPoints: ['src/main.ts'], bundle: true, external: ['obsidian'], loader:{'.woff2':'dataurl'}, format: 'cjs', target: 'es2020', outfile: 'main.js', logLevel: 'info', sourcemap: false, banner:{js:'/*! Includes ICAL.js 2.2.1 (MPL-2.0) plus bundled Inter, Google Sans Flex and iA Writer Quattro fonts (SIL OFL-1.1). See NOTICE.txt for sources and licenses. */'} };
+if(process.argv.includes('--calendar-only')){options.entryPoints=['src/calendar-plugin.ts'];options.outfile='artifacts/calendar-only/main.js';options.metafile=true;}
+if (process.argv.includes('--watch')) { const context = await esbuild.context(options); await context.watch(); } else {const result=await esbuild.build(options);if(result.metafile&&Object.keys(result.metafile.inputs).some(path=>path.includes('src/workspace/')))throw new Error('Standalone calendar must not include workspace modules.');}

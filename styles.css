@@ -1,0 +1,1165 @@
+:root {--sunrise-font:"Sunrise Inter",Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;}
+/* Rise-inspired, entirely local. Every selector is scoped to the calendar. */
+.workspace-leaf-content[data-type="sunrise-calendar-view"] .view-content { padding:0; overflow:hidden; }
+.rise-app,.sunrise-calendar-modal {
+  --r-bg:#f7f7fc; --r-side:#f7f7fc; --r-panel:#fff; --r-text:#373649;
+  --r-muted:#89899f; --r-line:#ededf2; --r-hover:#f1f2f8; --r-weekend:#f0f0f5;
+  --r-purple:#7161ec; --r-focus:rgba(113,97,236,.13); --r-now:#ff1c68;
+  --r-blue-bg:#a5e3fa; --r-blue-text:#165e87; --r-blue-line:#00a2ec;
+  --r-purple-bg:#e6e2fd; --r-purple-text:#5d49a5; --r-purple-line:#7161ec;
+  --r-green-bg:#b8ead6; --r-green-text:#286754; --r-green-line:#10b981;
+  --r-salmon-bg:#ffc9b8; --r-salmon-text:#873d30; --r-salmon-line:#f06449;
+}
+/* Host Setting/input widgets must follow Sunrise's independently chosen theme. */
+.sunrise-calendar-modal {
+  --r-muted:#686879;
+  --text-normal:var(--r-text);--text-muted:var(--r-muted);--text-faint:var(--r-muted);
+  --background-primary:var(--r-panel);--background-secondary:var(--r-bg);--background-primary-alt:var(--r-side);
+  --background-modifier-border:var(--r-line);--background-modifier-form-field:var(--r-bg);
+  --interactive-normal:var(--r-hover);--interactive-hover:var(--r-line);--interactive-accent:var(--r-purple);--text-on-accent:#fff;
+}
+.rise-app {
+  font-family:var(--sunrise-font);
+  font-size:var(--r-type-body); line-height:1.4; color:var(--r-text); background:var(--r-bg);
+  display:flex; width:100%; height:100%; position:relative; isolation:isolate;
+  box-sizing:border-box;padding-left:var(--rise-safe-left,0px);padding-right:var(--rise-safe-right,0px);
+}
+.theme-dark .rise-theme-system,.rise-app.rise-theme-dark,.sunrise-calendar-modal.rise-theme-dark {
+  --r-bg:#1c1c1d; --r-side:#1c1c1d; --r-panel:#262629; --r-text:#dfdee9;
+  --r-muted:#8f8e9f; --r-line:#2a2a2c; --r-hover:#303039; --r-weekend:#1f1f1f;
+  --r-focus:rgba(113,97,236,.19); --r-blue-bg:#003f54; --r-blue-text:#a4dcf4; --r-blue-line:#00a2ec;
+  --r-purple-bg:#2e2668; --r-purple-text:#d5c8ff; --r-purple-line:#7161ec;
+  --r-green-bg:#104b38; --r-green-text:#a4dec7; --r-green-line:#10b981;
+  --r-salmon-bg:#632918; --r-salmon-text:#ffd4c8; --r-salmon-line:#f06449;
+}
+.rise-app * {box-sizing:border-box;}
+.rise-app [hidden] {display:none!important;}
+.rise-app button,.rise-app input,.rise-app select,.rise-app textarea {font-family:inherit;font-size:var(--r-type-body);box-shadow:none;}
+.rise-app button {color:var(--r-text);cursor:pointer;background:transparent;border:0;border-radius:6px;height:30px;padding:0 9px;font-size:var(--r-type-button);font-weight:500;box-shadow:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+.rise-app button:hover {background:var(--r-hover);box-shadow:none;}
+.rise-app button:focus-visible,.rise-app input:focus-visible,.rise-app textarea:focus-visible,.rise-app select:focus-visible,.rise-app [tabindex]:focus-visible {outline:2px solid var(--r-purple);outline-offset:-2px;}
+.rise-app button:disabled {opacity:.55;cursor:wait;}
+.rise-app input:not([type=checkbox]),.rise-app select,.rise-app textarea {color:var(--r-text);background:var(--r-bg);border:1px solid var(--r-line);border-radius:6px;min-width:0;}
+.rise-app input::placeholder,.rise-app textarea::placeholder {color:var(--r-muted);}
+.rise-app input[type=checkbox] {appearance:none;-webkit-appearance:none;width:1em;height:1em;min-height:0;margin:0;box-shadow:none;border:1.25px solid currentColor;border-radius:2px;background:transparent;color:var(--r-calendar-text,var(--r-text));cursor:pointer;flex:0 0 1em;position:relative;}
+.rise-app input[type=checkbox]::after {display:none;content:'';position:absolute;left:30%;top:5%;width:30%;height:60%;border:solid currentColor;border-width:0 1.5px 1.5px 0;background:transparent;mask:none;-webkit-mask:none;transform:rotate(45deg);}
+.rise-app input[type=checkbox]:checked {background:transparent;border-color:currentColor;}
+.rise-app input[type=checkbox]:checked::after {display:block;}
+.rise-app svg {width:16px;height:16px;stroke-width:1.6;}
+.rise-app .rise-icon {width:28px;min-width:28px;padding:5px;display:inline-flex;align-items:center;justify-content:center;color:var(--r-muted);}
+.rise-app .rise-primary {background:var(--r-purple);color:#fff;height:33px;padding:0 14px;white-space:nowrap;}
+.rise-app .rise-primary:hover {background:#8171f6;}
+.rise-sidebar {width:220px;flex:0 0 220px;padding:20px 15px 14px;border-right:1px solid var(--r-line);background:var(--r-side);display:flex;flex-direction:column;overflow-y:auto;}
+.rise-brand {display:flex;gap:7px;align-items:center;font-size:var(--r-type-heading);font-weight:650;letter-spacing:-1.5px;margin:1px 0 23px 5px;line-height:1;}
+.rise-mark {color:var(--r-purple);display:flex;align-items:center;}
+.rise-mark svg {width:27px;height:27px;stroke-width:2;}
+.rise-local {font-size:var(--r-type-caption);letter-spacing:1.3px;font-weight:500;color:var(--r-muted);border:1px solid var(--r-line);border-radius:4px;padding:4px 5px;margin-left:auto;}
+.rise-sidebar-nav {margin-bottom:25px;}
+.rise-app .rise-nav-active {width:100%;background:var(--r-focus);color:var(--r-purple);height:33px;display:flex;flex-direction:row-reverse;justify-content:flex-end;align-items:center;gap:9px;}
+.rise-nav-icon {display:flex;}
+.rise-mini-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:13px;font-size:var(--r-type-caption);font-weight:700;}
+.rise-mini-head>div {display:flex;}
+.rise-mini-head .rise-icon {width:20px;min-width:20px;height:22px;}
+.rise-mini-head svg {width:13px;height:13px;}
+.rise-mini-grid {display:grid;grid-template-columns:19px repeat(7,minmax(0,1fr));gap:3px 0;text-align:center;}
+.rise-mini-week-number {font-size:var(--r-type-caption);align-self:center;color:var(--r-muted);opacity:.65;}
+.rise-mini-weekday {font-size:var(--r-type-caption);color:var(--r-muted);padding-bottom:6px;}
+.rise-app .rise-mini-date {font-size:var(--r-type-caption);border-radius:0;width:100%;height:24px;padding:0;font-weight:400;position:relative;}
+.rise-mini-date.is-muted {opacity:.35;}
+.rise-mini-date.is-selected {background:var(--r-focus);}
+.rise-mini-date:nth-child(7n+1) {border-radius:6px 0 0 6px;}
+.rise-mini-date:nth-child(7n) {border-radius:0 6px 6px 0;}
+.rise-app .rise-mini-date.is-today {background:var(--r-purple);color:#fff;border-radius:50%;opacity:1;font-weight:650;}
+.rise-search {margin-top:24px;border-top:1px solid var(--r-line);padding-top:17px;display:flex;align-items:center;position:relative;}
+.rise-search>span {position:absolute;left:8px;bottom:0;display:flex;align-items:center;color:var(--r-muted);height:29px;}
+.rise-search svg {width:13px;height:13px;}
+.rise-app .rise-search input {height:29px;width:100%;font-size:var(--r-type-body);padding:5px 6px 5px 27px;background:var(--r-panel);}
+.rise-section-head {display:flex;align-items:center;justify-content:space-between;margin:24px 5px 10px;}
+.rise-section-head .rise-section-label {margin:0;}
+.rise-section-head .rise-icloud-refresh {width:24px;min-width:24px;height:24px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;color:var(--r-muted);}
+.rise-section-head .rise-icloud-refresh svg {width:13px;height:13px;}
+.rise-section-head .rise-icloud-refresh.is-spinning svg {animation:rise-spin 0.9s linear infinite;}
+@keyframes rise-spin {from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.rise-section-label {font-size:var(--r-type-caption);letter-spacing:1px;font-weight:500;color:var(--r-muted);margin:24px 6px 10px;}
+.rise-calendar-group-label {margin:12px 6px 4px;font-size:var(--r-type-caption);font-weight:600;letter-spacing:.04em;color:var(--r-muted);}
+.rise-calendar-option {display:flex;align-items:center;gap:9px;padding:7px 6px;border-radius:6px;font-size:var(--r-type-caption);cursor:pointer;}
+.rise-calendar-option:hover {background:var(--r-hover);}
+.rise-calendar-option input {accent-color:var(--r-blue-line)!important;}
+.rise-calendar-option.rise-purple input {accent-color:var(--r-purple-line)!important;}
+.rise-calendar-option.rise-green input {accent-color:var(--r-green-line)!important;}
+.rise-calendar-option.rise-salmon input {accent-color:var(--r-salmon-line)!important;}
+.rise-tip {margin:32px 5px 20px;padding-top:17px;border-top:1px solid var(--r-line);color:var(--r-muted);font-size:var(--r-type-caption);}
+.rise-tip-icon {color:var(--r-purple);display:block;margin-bottom:8px;}
+.rise-tip strong {font-weight:500;color:var(--r-text);font-size:var(--r-type-caption);}
+.rise-tip p {margin:6px 0 0;line-height:1.7;}
+.rise-app .rise-demo {height:auto;padding:8px;font-size:var(--r-type-caption);color:var(--r-purple);border:1px dashed var(--r-line);}
+.rise-sidebar-footer {margin-top:auto;padding:25px 4px 0;display:flex;align-items:center;gap:7px;color:var(--r-muted);font-size:var(--r-type-caption);}
+.rise-sidebar-footer svg {width:12px;height:12px;}
+.rise-main {flex:1;display:flex;flex-direction:column;min-width:0;height:100%;}
+.rise-body {display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;}
+.rise-toolbar {display:flex;align-items:center;gap:12px;padding:6px 15px;min-height:44px;flex-shrink:0;}
+.rise-toolbar-date {display:flex;align-items:baseline;gap:8px;white-space:nowrap;}
+.rise-toolbar h2 {font-size:var(--r-type-button);letter-spacing:0;margin:0;font-weight:700;color:var(--r-text);}
+.rise-year {font-size:var(--r-type-button);font-weight:450;color:var(--r-muted);letter-spacing:0;}
+.rise-week-nav {display:flex;align-items:center;gap:1px;}
+.rise-app .rise-today-button {font-size:var(--r-type-button);height:36px;min-height:36px;}
+.rise-toolbar-actions {display:flex;align-items:center;gap:11px;margin-left:auto;}
+.rise-app .rise-mode {font-size:var(--r-type-body);background-color:transparent;height:30px;border:1px solid var(--r-line);padding:0 21px 0 9px;width:82px;}
+.rise-subtitle {display:none;justify-content:space-between;color:var(--r-muted);font-size:var(--r-type-caption);padding:0 25px 18px;flex-shrink:0;}
+.rise-subtitle-note {font-size:var(--r-type-caption);}
+.rise-calendar {display:flex;flex-direction:column;min-height:0;flex:1;overflow-y:auto;overflow-x:hidden;}
+.rise-day-headers {display:grid;grid-template-columns:var(--rise-ruler-width) repeat(var(--rise-days),minmax(0,1fr));border-bottom:1px solid var(--r-line);padding-right:10px;flex-shrink:0;}
+.rise-timezone {font-size:var(--r-type-caption);color:var(--r-muted);align-self:end;text-align:center;padding-bottom:15px;overflow:hidden;}
+.rise-day-header {height:38px;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:5px;}
+.rise-day-name {font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-app .rise-day-number {font-size:var(--r-type-body);font-weight:550;border-radius:50%;width:24px;height:24px;padding:0;}
+.rise-day-header.is-today .rise-day-name {color:var(--r-purple);}
+.rise-app .is-today .rise-day-number {background:var(--r-purple);color:white;}
+.rise-allday {display:grid;grid-template-columns:var(--rise-ruler-width) repeat(var(--rise-days),minmax(0,1fr));padding-right:10px;min-height:36px;border-bottom:1px solid var(--r-line);flex-shrink:0;max-height:min(150px,35%);overflow-y:auto;}
+.rise-allday-label {font-size:var(--r-type-caption);color:var(--r-muted);text-align:center;padding-top:11px;}
+.rise-allday-cell {border-left:1px solid var(--r-line);padding:4px 3px;min-height:35px;}
+/* Keep 1.5 hours usable even in a landscape/keyboard-reduced pane. The whole
+   calendar can scroll when headers + all-day + that minimum no longer fit. */
+.rise-time-scroll {overflow-y:scroll;overflow-x:hidden;flex:1 0 96px;min-height:96px;scrollbar-width:thin;scrollbar-color:var(--r-line) transparent;}
+.rise-time-grid {display:grid;grid-template-columns:var(--rise-ruler-width) repeat(var(--rise-days),minmax(0,1fr));height:1536px;position:relative;}
+.rise-time-ruler {position:relative;}
+.rise-hour {position:absolute;right:8px;transform:translateY(-50%);font-size:var(--r-type-caption);color:var(--r-muted);font-variant-numeric:tabular-nums;}
+.rise-hour:first-child {transform:translateY(0);}
+.rise-day-column {border-left:1px solid var(--r-line);position:relative;background-image:repeating-linear-gradient(to bottom,var(--r-line) 0,var(--r-line) 1px,transparent 1px,transparent 64px);cursor:crosshair;}
+.rise-day-column.is-weekend {background-color:var(--r-weekend);}
+.rise-app .rise-event {position:absolute;border-radius:4px;border-left:3px solid var(--r-blue-line);background:var(--r-blue-bg);color:var(--r-blue-text);padding:3px 6px;overflow:hidden;cursor:pointer;font-size:var(--r-type-caption);line-height:1.4;transition:filter .12s;z-index:1;}
+.rise-app .rise-event:hover {filter:brightness(.96);z-index:2;}
+.rise-app .rise-event.rise-purple {background:var(--r-purple-bg);color:var(--r-purple-text);border-color:var(--r-purple-line);}
+.rise-app .rise-event.rise-green {background:var(--r-green-bg);color:var(--r-green-text);border-color:var(--r-green-line);}
+.rise-event-title {display:flex;align-items:flex-start;gap:4px;font-weight:550;line-height:1.35;}
+.rise-event-title>span {overflow:hidden;overflow-wrap:normal;word-break:normal;display:block;max-height:2.7em;text-overflow:clip;}
+.rise-event input.rise-task-check {width:12px;height:12px;flex-basis:12px;margin-top:1px;accent-color:var(--r-blue-text);}
+.rise-event-time {font-size:var(--r-type-caption);margin-top:3px;opacity:.78;white-space:nowrap;}
+.rise-event-location {font-size:var(--r-type-caption);opacity:.7;margin-top:5px;}
+.rise-event.is-done {opacity:.58;}
+.rise-event.is-done .rise-event-title>span {text-decoration:line-through;}
+.rise-event.rise-event-short {padding:3px 5px;}
+.rise-event-short .rise-event-time,.rise-event-short .rise-event-location {display:none;}
+.rise-event-short .rise-event-title>span {max-height:1.35em;}
+.rise-allday-cell .rise-event {position:relative;padding:3px 5px;margin-bottom:2px;font-size:var(--r-type-caption);min-height:20px;}
+.rise-allday-cell .rise-event:last-child {margin-bottom:0;}
+.rise-now-line {position:absolute;left:var(--rise-ruler-width);right:0;height:1px;background:var(--r-now);pointer-events:none;z-index:3;}
+.rise-now-today {position:absolute;top:-.5px;height:2px;background:var(--r-now);}
+.rise-now-today::before {content:'';position:absolute;width:6px;height:6px;background:var(--r-now);border-radius:50%;left:-3px;top:-2px;}
+.rise-now-label {position:absolute;right:100%;padding:0 5px;transform:translateY(-50%);font-size:var(--r-type-caption);color:var(--r-now);font-weight:650;background:var(--r-bg);}
+.rise-drag-over {background-color:var(--r-focus)!important;}
+.rise-status {border-top:1px solid var(--r-line);display:flex;align-items:center;justify-content:space-between;padding:8px 42px 8px 15px;font-size:var(--r-type-caption);color:var(--r-muted);gap:12px;}
+.rise-app .rise-invalid-notes {font-size:var(--r-type-caption);color:var(--r-now);height:22px;padding:0;white-space:nowrap;}
+.rise-empty {position:absolute;left:calc(50% - 150px);top:555px;width:340px;padding:24px;background:var(--r-panel);border:1px solid var(--r-line);border-radius:12px;box-shadow:0 6px 40px #00000007;z-index:4;text-align:center;}
+.rise-empty h3 {font-size:var(--r-type-subheading);font-weight:500;margin:0 0 9px;letter-spacing:-.4px;}
+.rise-empty p {font-size:var(--r-type-caption);color:var(--r-muted);margin:0 0 20px;}
+.rise-inspector {width:320px;flex:0 0 320px;border-left:1px solid var(--r-line);background:var(--r-panel);display:flex;flex-direction:column;overflow:hidden;}
+.rise-inspector-top {display:flex;align-items:center;justify-content:space-between;padding:17px 17px 12px;font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-editor-form {padding:0 21px 12px;overflow-y:auto;flex:1;min-height:0;}
+.rise-editor-tabs {display:flex;gap:3px;border-bottom:1px solid var(--r-line);margin-bottom:23px;}
+.rise-app .rise-editor-tabs button {color:var(--r-muted);border-radius:0;padding:0 12px 10px;height:35px;font-size:var(--r-type-button);}
+.rise-app .rise-editor-tabs .is-active {color:var(--r-purple);border-bottom:2px solid var(--r-purple);}
+.rise-editor-title {display:flex;gap:8px;align-items:center;}
+.rise-app input.rise-title-input {background:transparent;border:0;border-radius:0;padding:3px 0;height:38px;width:100%;font-size:var(--r-type-subheading);letter-spacing:-.5px;box-shadow:none;}
+.rise-app textarea.rise-title-input {display:block;background:transparent;border:0;border-radius:0;padding:3px 0;width:100%;min-width:0;flex:1;resize:none;overflow:hidden;overflow-wrap:anywhere;white-space:pre-wrap;font-size:var(--r-type-subheading);line-height:1.4;letter-spacing:-.5px;box-shadow:none;}
+.rise-title-hint {font-size:var(--r-type-caption);color:var(--r-muted);margin:6px 0 16px;line-height:1.5;}
+.rise-field {display:flex;flex-direction:column;gap:4px;margin:12px 0;font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-app .rise-field input,.rise-app .rise-field select {width:100%;height:32px;padding:5px 3px;font-size:var(--r-type-body);background:transparent;border-color:transparent;}
+.rise-app .rise-field textarea {width:100%;resize:vertical;padding:8px 3px;font-size:var(--r-type-body);min-height:75px;border-color:transparent;border-top-color:var(--r-line);background:transparent;}
+.rise-app .rise-field input:hover,.rise-app .rise-field select:hover {background:var(--r-hover);}
+.rise-editor-options {display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:13px 0 19px;}
+.rise-editor-options {display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:7px 0 9px;}
+.rise-allday-toggle {display:inline-flex;align-items:center;gap:8px;font-size:var(--r-type-body);color:var(--r-text);margin:0;cursor:pointer;}
+.rise-app .rise-allday-toggle input[type=checkbox],.rise-app .rise-reminder-head input[type=checkbox] {width:15px;height:15px;flex:0 0 15px;border:1.5px solid var(--r-line-strong,var(--r-muted));border-radius:3px;background:transparent;color:var(--r-purple);}
+.rise-app .rise-allday-toggle input[type=checkbox]:checked,.rise-app .rise-reminder-head input[type=checkbox]:checked {background:var(--r-purple);border-color:var(--r-purple);}
+.rise-app .rise-allday-toggle input[type=checkbox]:checked::after,.rise-app .rise-reminder-head input[type=checkbox]:checked::after {border-color:#fff;}
+.rise-time-fields {display:flex;align-items:center;gap:9px;}
+.rise-time-fields label {flex:1;min-width:0;font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-time-fields label>span {display:block;margin-bottom:7px;}
+.rise-app .rise-time-fields input {width:100%;height:32px;padding:5px 3px;font-size:var(--r-type-body);background:transparent;border-color:transparent;}
+.rise-time-arrow {padding-top:18px;color:var(--r-muted);}
+.rise-editor-footer {display:flex;flex-wrap:wrap;align-items:center;gap:7px;padding:12px 18px;flex-shrink:0;border-top:1px solid var(--r-line);background:var(--r-panel);}
+.rise-editor-footer .rise-primary {flex:1;}
+.rise-app .rise-text-button {font-size:var(--r-type-button);color:var(--r-muted);}
+.rise-editor-secondary {display:flex;justify-content:space-between;width:100%;padding-top:3px;}
+.rise-app .rise-delete {color:#d56878;}
+.rise-app .rise-delete-confirm {background:#d5687820;}
+.rise-form-error {color:#d45770;font-size:var(--r-type-caption);}
+.rise-inspector-note {display:none;}
+.rise-editor-conflict {padding:9px;border:1px solid var(--r-purple);border-radius:6px;margin:8px 0;font-size:var(--r-type-caption);}
+.rise-constrained:not(.rise-compact) .rise-inspector {position:absolute;right:0;top:0;bottom:0;z-index:10;box-shadow:-8px 0 25px #0002;}
+/* Month is a real seven-column calendar; all events remain reachable via +more. */
+.rise-month-view {flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;}
+.rise-month-weekdays {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding:11px 0;color:var(--r-muted);font-size:var(--r-type-caption);text-align:center;border-bottom:1px solid var(--r-line);flex-shrink:0;}
+.rise-month-grid {display:grid;grid-template-columns:repeat(7,minmax(0,1fr));grid-template-rows:repeat(var(--rise-weeks),minmax(112px,1fr));flex:1;min-height:min-content;}
+.rise-month-cell {border-right:1px solid var(--r-line);border-bottom:1px solid var(--r-line);padding:6px 4px;min-width:0;cursor:default;}
+.rise-month-cell:nth-child(7n) {border-right:0;}
+.rise-month-cell.is-weekend {background:var(--r-weekend);}
+.rise-month-cell.is-outside .rise-month-cell-head {opacity:.4;}
+.rise-month-cell-head {display:flex;align-items:center;justify-content:space-between;margin-bottom:4px;}
+.rise-app .rise-month-date {width:29px;height:29px;padding:0;font-size:var(--r-type-body);font-variant-numeric:tabular-nums;}
+.rise-month-cell.is-today .rise-month-date {background:var(--r-purple);color:#fff;}
+.rise-month-cell.is-picked {box-shadow:inset 0 0 0 1px var(--r-purple);}
+.rise-app .rise-month-add {opacity:0;width:25px;height:25px;min-width:25px;}
+.rise-month-cell:hover .rise-month-add,.rise-month-cell:focus-within .rise-month-add {opacity:1;}
+.rise-app .rise-month-event {position:relative;padding:4px 5px;margin:3px 0;min-height:25px;display:flex;align-items:baseline;gap:4px;}
+.rise-month-event .rise-event-title {min-width:0;flex:1;font-size:var(--r-type-caption);align-items:center;}
+.rise-month-event .rise-event-title>span {white-space:nowrap;text-overflow:ellipsis;}
+.rise-month-event .rise-event-time,.rise-month-event .rise-event-location {display:none;}
+.rise-month-event-time {font-size:var(--r-type-caption);opacity:.7;white-space:nowrap;}
+.rise-app .rise-month-more {font-size:var(--r-type-body);height:23px;width:100%;text-align:left;color:var(--r-muted);padding:0 6px;}
+.rise-agenda {overflow-y:auto;flex:1;min-height:0;padding:4px 24px 24px;}
+.rise-agenda-day {padding:13px 0 18px;border-bottom:1px solid var(--r-line);}
+.rise-agenda-heading {display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;}
+.rise-app .rise-agenda-date {padding:0;font-size:var(--r-type-body);font-weight:600;display:flex;align-items:center;gap:10px;}
+.rise-agenda-today {font-size:var(--r-type-caption);font-weight:500;color:var(--r-purple);background:var(--r-focus);padding:3px 7px;border-radius:6px;}
+.rise-agenda-row {display:flex;align-items:flex-start;gap:15px;margin:7px 0;}
+.rise-agenda-time {font-size:var(--r-type-caption);font-variant-numeric:tabular-nums;color:var(--r-muted);padding-top:12px;width:42px;flex:0 0 42px;}
+.rise-app .rise-agenda-event {position:relative;flex:1;min-width:0;padding:5px 8px;min-height:30px;}
+.rise-agenda-event .rise-event-title {font-size:var(--r-type-button);}
+.rise-app .rise-agenda-empty {color:var(--r-muted);font-size:var(--r-type-caption);font-weight:400;height:auto;min-height:38px;text-align:left;padding:4px 0;}
+.rise-agenda .rise-demo {margin:20px 0;}
+.rise-mobile-tabs,.rise-mobile-tools {flex-shrink:0;}
+.rise-dot {width:5px;height:5px;border-radius:50%;background:var(--r-blue-line);}
+.rise-dot.rise-purple {background:var(--r-purple-line);}
+.rise-dot.rise-green {background:var(--r-green-line);}
+.rise-dot.rise-salmon {background:var(--r-salmon-line);}
+@media (max-width:1050px) {
+  .rise-sidebar {width:180px;flex-basis:180px;padding-left:11px;padding-right:11px;}
+  .rise-toolbar {padding-left:17px;padding-right:17px;gap:10px;}
+  .rise-toolbar h2,.rise-year {font-size:var(--r-type-subheading);}
+  .rise-toolbar-actions {gap:5px;}
+  .rise-editing .rise-sidebar {display:none;}
+  .rise-inspector {width:285px;flex-basis:285px;}
+}
+/* Respond to the actual Obsidian pane width, not just the browser viewport. */
+.rise-compact .rise-sidebar,.rise-compact .rise-subtitle-note,.rise-compact .rise-mode {display:none;}
+.rise-compact .rise-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:36px 34px;gap:0 4px;padding:4px 12px 0;}
+.rise-compact .rise-toolbar-date {grid-column:1;grid-row:1;gap:7px;}
+.rise-compact .rise-toolbar h2 {font-size:var(--r-type-subheading);}
+.rise-compact .rise-year {font-size:var(--r-type-button);}
+.rise-compact .rise-week-nav {grid-column:1;grid-row:2;gap:0;}
+.rise-compact .rise-toolbar-actions {grid-column:2;grid-row:1;display:flex;gap:2px;margin:0;}
+.rise-compact button {touch-action:manipulation;}
+.rise-compact .rise-icon {width:34px;min-width:34px;height:34px;}
+.rise-compact .rise-today-button {height:36px;min-height:36px;font-size:var(--r-type-button);padding:0 8px;}
+.rise-compact .rise-primary {height:34px;font-size:var(--r-type-button);padding:0 12px;}
+.rise-compact .rise-schedule {width:34px;min-width:34px;padding:0;font-size:var(--r-type-heading);line-height:1;}
+.rise-mobile-tabs {display:flex;background:var(--r-side);padding:2px;border-radius:6px;margin:2px 12px 4px;gap:2px;flex-shrink:0;}
+.rise-app .rise-mobile-tabs button {flex:1;height:32px;font-size:var(--r-type-body);color:var(--r-muted);}
+.rise-app .rise-mobile-tabs .is-active {background:var(--r-panel);color:var(--r-purple);box-shadow:0 1px 5px #00000009;}
+.rise-mobile-tools {display:flex;gap:8px;margin:0 14px 10px;align-items:center;position:relative;}
+.rise-app .rise-mobile-tools>input {flex:1;width:0;height:36px;padding:6px 10px;font-size:var(--r-type-body);}
+.rise-mobile-filters {grid-column:2;grid-row:2;position:relative;justify-self:end;}
+.rise-mobile-filters>summary {font-size:var(--r-type-body);color:var(--r-muted);padding:8px 4px;min-height:36px;line-height:20px;cursor:pointer;}
+.rise-mobile-filters>div {position:absolute;right:0;top:100%;padding:6px;min-width:200px;max-width:calc(100vw - 32px);max-height:50vh;overflow:auto;background:var(--r-panel);border:1px solid var(--r-line);border-radius:6px;box-shadow:0 8px 24px #0002;z-index:8;}
+.rise-mobile-filters .rise-calendar-option {min-height:42px;font-size:var(--r-type-button);gap:12px;}
+.rise-mobile-filters input[type=checkbox] {width:13px;height:13px;flex-basis:13px;}
+.rise-compact .rise-day-headers,.rise-compact .rise-allday,.rise-compact .rise-time-grid {grid-template-columns:var(--rise-ruler-width) repeat(var(--rise-days),minmax(0,1fr));}
+.rise-compact .rise-day-headers,.rise-compact .rise-allday {padding-right:0;}
+.rise-compact .rise-allday-spans {right:0;}
+.rise-compact .rise-day-header {height:38px;flex-direction:row;gap:8px;}
+.rise-compact .rise-day-name {font-size:var(--r-type-body);}
+.rise-compact .rise-day-number {font-size:var(--r-type-subheading);}
+.rise-compact .rise-event {font-size:var(--r-type-body);}
+.rise-compact .rise-event-time {font-size:var(--r-type-caption);}
+.rise-compact .rise-event-title {gap:4px;}
+.rise-compact .rise-now-line {left:var(--rise-ruler-width);}
+.rise-compact .rise-status {padding:8px 13px;font-size:var(--r-type-caption);flex-shrink:0;}
+.rise-compact .rise-status>span:last-child {display:none;}
+.rise-compact .rise-agenda {padding:0 16px 22px;overscroll-behavior:contain;}
+.rise-compact .rise-agenda-day {padding:8px 0 15px;}
+.rise-compact .rise-agenda-date {font-size:var(--r-type-button);}
+.rise-compact .rise-agenda-heading {margin-bottom:2px;}
+.rise-compact .rise-agenda-row {gap:9px;}
+.rise-compact .rise-agenda-time {font-size:var(--r-type-caption);flex-basis:40px;width:40px;padding-top:7px;}
+.rise-compact .rise-agenda-event {padding:6px 8px;min-height:32px;}
+.rise-compact .rise-agenda-event .rise-event-title {font-size:var(--r-type-button);}
+.rise-compact .rise-agenda-empty {font-size:var(--r-type-body);min-height:44px;}
+.rise-compact .rise-month-view {display:block;}
+.rise-compact .rise-month-weekdays {font-size:var(--r-type-caption);padding:8px 0;}
+.rise-compact .rise-month-grid {grid-template-rows:repeat(var(--rise-weeks),64px);}
+.rise-compact .rise-month-cell {padding:2px 0;cursor:pointer;}
+.rise-compact .rise-month-cell-head {justify-content:center;margin:0;}
+.rise-compact .rise-month-date {height:30px;width:32px;font-size:var(--r-type-body);}
+.rise-compact .rise-month-add {display:none;}
+.rise-app .rise-month-count {font-size:var(--r-type-caption);padding:0;height:14px;width:100%;font-weight:400;color:var(--r-muted);}
+.rise-month-dots {display:flex;align-items:center;justify-content:center;gap:3px;padding-top:3px;pointer-events:none;}
+.rise-selected-day {padding:6px 15px 15px;}
+.rise-selected-day .rise-agenda-day {border-bottom:0;}
+.rise-compact .rise-inspector {position:absolute;inset:0;width:100%;max-width:none;height:100%;flex-basis:auto;border:0;box-shadow:none;z-index:10;overscroll-behavior:contain;}
+.rise-compact .rise-inspector-top {position:sticky;top:0;z-index:2;background:var(--r-panel);padding:6px 14px;font-size:var(--r-type-body);}
+.rise-compact .rise-editor-form {padding:0 20px 24px;}
+.rise-compact .rise-editor-tabs {margin-bottom:14px;}
+.rise-compact .rise-editor-tabs button {height:42px;font-size:var(--r-type-button);}
+.rise-compact input.rise-title-input {font-size:var(--r-type-heading);height:45px;}
+.rise-compact textarea.rise-title-input {font-size:var(--r-type-heading);}
+.rise-compact .rise-editor-check {width:18px;height:18px;flex-basis:18px;}
+.rise-compact .rise-title-hint {font-size:var(--r-type-caption);margin:6px 0 18px;}
+.rise-compact .rise-field {font-size:var(--r-type-body);margin:16px 0;}
+.rise-compact .rise-field input,.rise-compact .rise-field select,.rise-compact .rise-field textarea {font-size:var(--r-type-subheading);min-height:43px;}
+.rise-compact .rise-time-fields label {font-size:var(--r-type-body);}
+.rise-compact .rise-time-fields input {height:43px;font-size:var(--r-type-subheading);}
+.rise-compact .rise-allday-toggle {font-size:var(--r-type-button);min-height:36px;}
+.rise-compact .rise-allday-toggle input {width:13px;height:13px;flex-basis:13px;}
+.rise-compact .rise-editor-footer {position:relative;background:var(--r-panel);padding:10px 18px max(10px,env(safe-area-inset-bottom));z-index:1;}
+.rise-compact .rise-editor-footer .rise-primary {height:44px;font-size:var(--r-type-button);}
+.rise-compact .rise-text-button {height:42px;font-size:var(--r-type-button);}
+.rise-compact .rise-empty {left:14px;right:14px;width:auto;top:550px;}
+/* Scoped form and event chrome override host themes without global rules. */
+.rise-app .rise-event {--r-event-accent:var(--r-blue-line);font-size:var(--r-type-body);line-height:1.35;}
+.rise-app .rise-event.rise-purple {--r-event-accent:var(--r-purple-line);}
+.rise-app .rise-event.rise-green {--r-event-accent:var(--r-green-line);}
+.rise-app .rise-event.rise-salmon {--r-event-accent:var(--r-salmon-line);background:var(--r-salmon-bg);color:var(--r-salmon-text);border-color:var(--r-salmon-line);}
+.rise-app .rise-event.is-selected {background:var(--r-calendar-bg,var(--r-blue-bg));color:var(--r-calendar-text,var(--r-blue-text));opacity:1;box-shadow:0 0 0 2px var(--r-event-accent);}
+.rise-app .rise-tip strong {color:var(--r-text)!important;}
+.rise-app .rise-month-event {font-size:var(--r-type-caption);}
+.rise-app .rise-event-time {font-size:var(--r-type-caption);}
+.rise-app .rise-agenda-event .rise-event-title>span {display:block;overflow-wrap:break-word;max-height:none;}
+.rise-agenda-event .rise-event-time {display:none;}
+.rise-app .rise-month-event .rise-event-title>span {display:block;white-space:nowrap;text-overflow:clip;}
+.rise-app .rise-timezone {font-size:var(--r-type-caption);padding-bottom:0;align-self:center;}
+.rise-app .rise-allday-label {font-size:var(--r-type-caption);}
+.rise-app .rise-search input {font-size:var(--r-type-body);}
+.rise-search-message {display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;font-size:var(--r-type-caption);color:var(--r-muted);border-bottom:1px solid var(--r-line);flex-shrink:0;flex-wrap:wrap;}
+.rise-app .rise-overflow-event {position:absolute;border:1px dashed var(--r-purple);border-radius:6px;color:var(--r-purple);background:var(--r-panel);padding:5px;min-height:26px;font-size:var(--r-type-body);font-weight:600;white-space:normal;overflow:hidden;line-height:1.35;box-shadow:none;}
+.rise-app .rise-overflow-event:hover {background:var(--r-hover);}
+/* Obsidian's floating phone navbar sits above the view, outside its safe-area env. */
+body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app {
+  --rise-nav-inset:max(0px,calc(var(--navbar-height,56px) + var(--navbar-bottom-offset,12px) - var(--keyboard-height,0px)));
+}
+/* The host already reserves keyboard space; its bottom offset tracks that too. */
+body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visible {--rise-nav-inset:0px;}
+.rise-compact .rise-main {padding-bottom:var(--rise-nav-inset,0px);}
+/* Calendar footer is in normal flow; reserve the same visible bottom edge as
+   editors. Workspace pages already reserve host/keyboard space themselves. */
+.rise-compact .rise-main:not(:has(.rise-workspace-page)) {padding-bottom:max(var(--rise-host-inset,0px),var(--rise-keyboard-inset,0px),var(--rise-nav-inset,0px));}
+.rise-compact .rise-inspector {height:auto;bottom:var(--rise-nav-inset,0px);}
+/* ResizeObserver selects this from the actual pane height, including rotation. */
+.rise-short .rise-main {display:flex;flex-direction:column;}
+.rise-short .rise-toolbar {gap:0 6px;padding:2px 10px 0;grid-template-rows:36px 36px;min-height:74px;}
+.rise-short .rise-toolbar-date {flex-shrink:0;}
+.rise-short .rise-toolbar h2 {font-size:var(--r-type-subheading);letter-spacing:0;}
+.rise-short .rise-year,.rise-short .rise-subtitle {display:none;}
+.rise-short .rise-toolbar-actions {gap:2px;}
+.rise-short .rise-toolbar-actions .rise-primary {width:32px;min-width:32px;padding:0;font-size:var(--r-type-heading);}
+.rise-short .rise-mobile-tabs {margin:0 10px 3px;padding:1px;}
+.rise-short .rise-mobile-tabs button {height:28px;}
+.rise-short .rise-mobile-tools {margin:0 10px 3px;gap:4px;}
+.rise-short .rise-mobile-filters>summary {font-size:var(--r-type-caption);}
+.rise-short .rise-body {grid-column:1/-1;grid-row:3;min-height:0;}
+.rise-short .rise-status {padding:3px 12px;min-height:20px;}
+.rise-short .rise-day-header {height:36px;}
+.rise-short .rise-editor-footer {flex-wrap:nowrap;gap:4px;padding:5px 10px;}
+.rise-short .rise-editor-footer .rise-primary {min-width:76px;font-size:var(--r-type-body);padding:0 8px;}
+.rise-short .rise-editor-secondary {width:auto;gap:4px;padding:0;flex-shrink:0;}
+.rise-short .rise-editor-footer .rise-text-button {padding:0 5px;font-size:var(--r-type-caption);}
+/* Personal calendars, readable lists and compact month event titles. */
+.rise-agenda-day {max-width:840px;margin-inline:auto;width:100%;}
+.rise-agenda-row {max-width:760px;}
+.rise-editor-form {width:100%;max-width:600px;margin-inline:auto;}
+.rise-editor-title {max-width:520px;min-width:0;}
+.rise-app input.rise-title-input {min-width:0;max-width:100%;flex:1;}
+.rise-app .rise-mode {width:90px;}
+.rise-compact .rise-month-grid {grid-template-rows:repeat(var(--rise-weeks),minmax(156px,auto));}
+.rise-compact .rise-month-cell {padding:3px 2px;min-height:156px;}
+.rise-compact .rise-month-cell-head {margin-bottom:3px;}
+.rise-app.rise-compact .rise-month-event {position:relative;inset:auto;width:auto;height:21px;min-height:21px;padding:3px 2px;margin:0 0 2px;border-left-width:2px;border-radius:var(--r-radius-dense);font-size:var(--r-type-caption);line-height:15px;}
+.rise-app.rise-compact .rise-month-event .rise-event-title {gap:2px;font-size:var(--r-type-caption);line-height:15px;white-space:nowrap;}
+.rise-app.rise-compact .rise-month-event .rise-event-title>span {white-space:nowrap;display:block;overflow:hidden;text-overflow:clip;}
+.rise-compact .rise-month-event .rise-event-time,.rise-compact .rise-month-event .rise-event-location {display:none;}
+.rise-app.rise-compact .rise-month-more {height:21px;font-size:var(--r-type-body);padding:0 2px;max-width:100%;}
+.rise-app button.rise-task-check {appearance:none;-webkit-appearance:none;display:inline-flex;align-items:center;justify-content:center;width:1em;height:1em;min-width:1em;min-height:0;flex:0 0 1em;font-size:inherit;padding:0;margin:1px 0 0;border:1.25px solid currentColor;border-radius:2px;background:transparent;color:inherit;box-shadow:none;position:relative;}
+.rise-app button.rise-task-check::before {content:'';position:absolute;inset:-5px;}
+.rise-app button.rise-task-check svg {display:none;width:100%;height:100%;stroke-width:3;}
+.rise-app button.rise-task-check[aria-checked=true] {background:transparent;border-color:currentColor;color:inherit;}
+.rise-app button.rise-task-check[aria-checked=true] svg {display:block;}
+.rise-app .rise-month-event button.rise-task-check::before {inset:-3px;}
+.rise-inspector {margin-bottom:var(--rise-host-inset,36px);}
+.rise-constrained:not(.rise-compact) .rise-inspector {margin-bottom:0;bottom:max(var(--rise-host-inset,36px),var(--rise-keyboard-inset,0px));}
+.rise-compact .rise-inspector {margin:0;height:auto;width:auto;left:var(--rise-safe-left,0px);right:var(--rise-safe-right,0px);bottom:max(var(--rise-host-inset,0px),var(--rise-keyboard-inset,0px),var(--rise-nav-inset,0px));}
+/* A landscape keyboard can leave only ~100px: keep the field + Save visible. */
+.rise-tiny .rise-inspector-top,.rise-tiny .rise-editor-tabs,.rise-tiny .rise-title-hint {display:none;}
+/* Reclaim the native tab header only while editing in a tiny keyboard pane. */
+.workspace-leaf-content[data-type="sunrise-calendar-view"]:has(.rise-tiny.rise-editing)>.view-header {display:none;}
+.rise-tiny .rise-editor-form {padding:0 12px 5px;}
+.rise-tiny .rise-editor-form textarea {height:44px;min-height:44px;}
+.rise-tiny .rise-field {margin:4px 0;}
+.rise-tiny .rise-editor-footer {height:38px;min-height:38px;padding:2px 8px;}
+.rise-app.rise-tiny .rise-editor-footer button {height:34px;min-height:34px;}
+.rise-tiny .rise-editor-secondary,.rise-tiny .rise-editor-footer .rise-text-button {display:none;}
+.rise-tiny .rise-editor-footer .rise-close-action {display:block;}
+.rise-tiny:not(.rise-editing) .rise-toolbar {display:none;}
+.rise-tiny .rise-mobile-tabs {margin-block:0;}
+/* At a ~100px keyboard pane, search + view tabs + the 37px task drawer do
+   not fit. Keep search and the drawer usable; tabs return when search closes. */
+.rise-tiny .rise-main:has(>.rise-mobile-tools)>.rise-mobile-tabs {display:none;}
+.rise-tiny .rise-status,.rise-tiny .rise-agenda-heading {display:none;}
+.rise-tiny .rise-agenda-day {padding:3px 0;}
+.rise-tiny .rise-agenda-event {min-height:36px;padding:5px 8px;}
+.rise-event,.rise-day-column {-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+.rise-touch-ghost {position:fixed;pointer-events:none;z-index:9999;background:var(--r-purple);color:#fff;border-radius:6px;padding:8px 12px;max-width:260px;font-size:var(--r-type-body);box-shadow:0 4px 16px #0004;}
+.rise-time-selection {position:absolute;left:2px;right:2px;z-index:8;pointer-events:none;border:2px solid var(--r-purple);background:var(--r-focus);color:var(--r-purple);font-size:var(--r-type-caption);padding:3px;border-radius:6px;overflow:hidden;}
+.rise-gesture-active {outline:2px solid var(--r-purple);}
+.sunrise-transfer-report {max-height:280px;overflow:auto;font-size:var(--r-type-button);}
+/* Extra families are Notion Calendar-inspired, not an official token export.
+   See PALETTE.md for the reconstructed source and contrast choices. */
+.rise-app,.sunrise-calendar-modal {
+  --r-notion-red-bg:#ffe1d4;--r-notion-red-text:#5c1a1a;--r-notion-red-line:#ee000e;
+  --r-notion-orange-bg:#ffe3c8;--r-notion-orange-text:#5c2e14;--r-notion-orange-line:#fe7132;
+  --r-notion-yellow-bg:#fff0be;--r-notion-yellow-text:#5c4410;--r-notion-yellow-line:#f2b827;
+  --r-notion-green-bg:#deffe3;--r-notion-green-text:#1a4d26;--r-notion-green-line:#49ca81;
+  --r-notion-blue-bg:#e2f9ff;--r-notion-blue-text:#1a3a5c;--r-notion-blue-line:#32a5e5;
+  --r-notion-purple-bg:#feecff;--r-notion-purple-text:#3d1f5c;--r-notion-purple-line:#9950ff;
+  --r-notion-gray-bg:#f6f4f3;--r-notion-gray-text:#3a3a3a;--r-notion-gray-line:#b3b4b4;
+}
+.theme-dark .rise-theme-system,.rise-app.rise-theme-dark,.sunrise-calendar-modal.rise-theme-dark {
+  --r-notion-red-bg:#6c2920;--r-notion-red-text:#f0c4c4;--r-notion-red-line:#d85140;
+  --r-notion-orange-bg:#5f3524;--r-notion-orange-text:#f0d4be;--r-notion-orange-line:#e07040;
+  --r-notion-yellow-bg:#4e3f1b;--r-notion-yellow-text:#f0e0a8;--r-notion-yellow-line:#d4a83a;
+  --r-notion-green-bg:#2d4935;--r-notion-green-text:#c4e8d0;--r-notion-green-line:#52b577;
+  --r-notion-blue-bg:#2f4656;--r-notion-blue-text:#c4daf0;--r-notion-blue-line:#4895c8;
+  --r-notion-purple-bg:#483a63;--r-notion-purple-text:#dcc8f0;--r-notion-purple-line:#8a5ad6;
+  --r-notion-gray-bg:#424242;--r-notion-gray-text:#d8d8d8;--r-notion-gray-line:#a0a0a0;
+}
+:is(.rise-app,.sunrise-calendar-modal) .rise-blue {--r-calendar-bg:var(--r-blue-bg);--r-calendar-text:var(--r-blue-text);--r-calendar-line:var(--r-blue-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-purple {--r-calendar-bg:var(--r-purple-bg);--r-calendar-text:var(--r-purple-text);--r-calendar-line:var(--r-purple-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-green {--r-calendar-bg:var(--r-green-bg);--r-calendar-text:var(--r-green-text);--r-calendar-line:var(--r-green-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-salmon {--r-calendar-bg:var(--r-salmon-bg);--r-calendar-text:var(--r-salmon-text);--r-calendar-line:var(--r-salmon-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-red {--r-calendar-bg:var(--r-notion-red-bg);--r-calendar-text:var(--r-notion-red-text);--r-calendar-line:var(--r-notion-red-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-orange {--r-calendar-bg:var(--r-notion-orange-bg);--r-calendar-text:var(--r-notion-orange-text);--r-calendar-line:var(--r-notion-orange-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-yellow {--r-calendar-bg:var(--r-notion-yellow-bg);--r-calendar-text:var(--r-notion-yellow-text);--r-calendar-line:var(--r-notion-yellow-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-green {--r-calendar-bg:var(--r-notion-green-bg);--r-calendar-text:var(--r-notion-green-text);--r-calendar-line:var(--r-notion-green-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-blue {--r-calendar-bg:var(--r-notion-blue-bg);--r-calendar-text:var(--r-notion-blue-text);--r-calendar-line:var(--r-notion-blue-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-purple {--r-calendar-bg:var(--r-notion-purple-bg);--r-calendar-text:var(--r-notion-purple-text);--r-calendar-line:var(--r-notion-purple-line);}
+:is(.rise-app,.sunrise-calendar-modal) .rise-notion-gray {--r-calendar-bg:var(--r-notion-gray-bg);--r-calendar-text:var(--r-notion-gray-text);--r-calendar-line:var(--r-notion-gray-line);}
+.rise-app .rise-event {--r-event-accent:var(--r-calendar-line,var(--r-blue-line));background:var(--r-calendar-bg,var(--r-blue-bg));color:var(--r-calendar-text,var(--r-blue-text));border-color:var(--r-calendar-line,var(--r-blue-line));}
+.modal-container .modal.sunrise-calendar-modal {width:min(560px,calc(100vw - 24px));max-width:calc(100vw - 24px);height:auto;max-height:calc(100vh - 48px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 32px);padding:16px;display:flex;flex-direction:column;overflow:hidden;border-radius:6px;background:var(--r-panel);color:var(--r-text);}
+.sunrise-calendar-modal .modal-title {font-size:var(--r-type-subheading);line-height:1.3;margin:0;padding-right:32px;}
+.sunrise-calendar-modal .modal-content {min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:12px;padding:0 2px 4px;}
+.sunrise-calendar-modal p {font-size:var(--r-type-body);line-height:1.45;margin:0 0 10px;}
+.sunrise-calendar-manager {padding:10px 0;border-bottom:1px solid var(--r-line);min-width:0;}
+.sunrise-calendar-group {font-size:var(--r-type-caption);font-weight:650;color:var(--r-muted);letter-spacing:.04em;text-transform:uppercase;margin:12px 0 2px;}
+.sunrise-calendar-collapsible {padding:0;}
+.sunrise-calendar-summary {display:flex;align-items:center;gap:8px;min-height:36px;cursor:pointer;list-style:none;}
+.sunrise-calendar-summary::-webkit-details-marker {display:none;}
+.sunrise-calendar-summary-name {min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.sunrise-icloud-badge {font-size:var(--r-type-caption);color:var(--r-muted);border:1px solid var(--r-line);border-radius:999px;padding:1px 6px;}
+.sunrise-icloud-toggle-row {display:flex;align-items:center;gap:8px;min-height:38px;padding:6px 0;}
+.sunrise-switch {position:relative;display:inline-flex;align-items:center;cursor:pointer;flex:none;}
+.sunrise-switch input {position:absolute;opacity:0;width:1px;height:1px;margin:0;}
+.sunrise-switch-track {width:34px;height:20px;border-radius:999px;background:var(--r-line);position:relative;transition:background 140ms ease;}
+.sunrise-switch-track::after {content:'';position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--r-panel,#fff);box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform 140ms ease;}
+.sunrise-switch input:checked + .sunrise-switch-track {background:var(--r-blue,#4B83F2);}
+.sunrise-switch input:checked + .sunrise-switch-track::after {transform:translateX(14px);}
+.sunrise-switch input:focus-visible + .sunrise-switch-track {outline:2px solid var(--r-blue,#4B83F2);outline-offset:2px;}
+.sunrise-calendar-editor {padding:2px 0 10px 24px;}
+
+.sunrise-calendar-manager:first-of-type {padding-top:0;}
+.sunrise-calendar-edit {display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;}
+.sunrise-calendar-edit.is-locked {grid-template-columns:minmax(0,1fr);}
+.modal.sunrise-calendar-modal input.sunrise-calendar-name {width:100%;min-width:0;height:32px;font-size:var(--r-type-body);border-radius:4px;padding:4px 7px;}
+.modal.sunrise-calendar-modal input.sunrise-calendar-name:disabled {background:var(--r-bg);color:var(--r-muted);border-color:var(--r-line);opacity:1;cursor:not-allowed;}
+.sunrise-calendar-lock-note {font-size:var(--r-type-caption);color:var(--r-muted);line-height:1.35;margin:4px 0 2px;}
+.sunrise-color-readonly {display:flex;align-items:center;gap:7px;font-size:var(--r-type-body);color:var(--r-muted);min-height:30px;padding:4px 7px;border:1px solid var(--r-line);border-radius:4px;background:var(--r-bg);cursor:not-allowed;}
+.sunrise-color-readonly-tag {margin-left:auto;font-size:var(--r-type-caption);color:var(--r-muted);}
+.modal.sunrise-calendar-modal .sunrise-calendar-edit>button {height:32px;min-height:32px;width:auto;border-radius:4px;padding:0 8px;font-size:var(--r-type-body);margin:0;}
+.sunrise-calendar-path {font-size:var(--r-type-caption);color:var(--r-muted);overflow-wrap:anywhere;line-height:1.35;margin:4px 0 6px;}
+.sunrise-color-picker>summary {display:flex;align-items:center;gap:7px;cursor:pointer;list-style:none;font-size:var(--r-type-body);min-height:30px;padding:4px 7px;border:1px solid var(--r-line);border-radius:4px;}
+.sunrise-color-picker>summary::-webkit-details-marker {display:none;}
+.sunrise-color-picker>summary::after {content:'⌄';margin-left:auto;}
+.sunrise-color-swatch {display:inline-block;width:12px;height:12px;flex:0 0 12px;border-radius:2px;background:var(--r-calendar-line);border:1px solid var(--r-calendar-text);}
+.sunrise-color-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:6px 0 0;max-height:200px;overflow-y:auto;}
+.modal.sunrise-calendar-modal button.sunrise-color-option {width:100%;height:32px;min-height:32px;display:flex;gap:6px;align-items:center;justify-content:flex-start;padding:4px 6px;margin:0;font-size:var(--r-type-caption);border:1px solid transparent;border-radius:4px;background:var(--r-panel);color:var(--r-text);white-space:normal;text-align:left;}
+.modal.sunrise-calendar-modal button.sunrise-color-option[aria-pressed=true] {border-color:var(--r-purple);background:var(--r-focus);font-weight:650;}
+.sunrise-calendar-modal .sunrise-organize {margin-top:12px;font-size:var(--r-type-body);}
+.sunrise-organize>summary {cursor:pointer;padding:4px 0;}
+.modal.sunrise-calendar-modal .setting-item {padding:8px 0;display:flex;flex-wrap:wrap;gap:8px;}
+.modal.sunrise-calendar-modal .setting-item-info {flex:1 1 160px;margin:0;}
+.modal.sunrise-calendar-modal .setting-item-name {font-size:var(--r-type-body);color:var(--r-text);}
+.modal.sunrise-calendar-modal .setting-item-description {font-size:var(--r-type-caption);color:var(--r-muted);}
+.modal.sunrise-calendar-modal .setting-item-control>select {color:var(--r-text);background-color:var(--r-bg);border-color:var(--r-line);max-width:100%;height:32px;font-size:var(--r-type-button);border-radius:4px;}
+.modal.sunrise-calendar-modal .setting-item-control {flex:0 1 auto;gap:6px;flex-wrap:wrap;padding:0;}
+.modal.sunrise-calendar-modal .setting-item-control>button {width:auto;max-width:100%;height:auto;min-height:32px;white-space:normal;padding:6px 9px;font-size:var(--r-type-body);margin:0;border-radius:4px;}
+/* Destructive actions cannot inherit host reds with unreadable white labels. */
+.modal.sunrise-calendar-modal .setting-item-control>button.sunrise-destructive {background:#b42335;border:1px solid #b42335;color:#fff;box-shadow:none;}
+.modal.sunrise-calendar-modal .setting-item-control>button.sunrise-destructive:hover,
+.modal.sunrise-calendar-modal .setting-item-control>button.sunrise-destructive:focus-visible {background:#981b2b;border-color:#981b2b;color:#fff;}
+.modal.sunrise-calendar-modal .setting-item-control>button.sunrise-destructive:focus-visible {outline:2px solid var(--r-purple);outline-offset:-2px;}
+.modal.sunrise-calendar-modal .setting-item-control>button.sunrise-destructive:active {background:#7a1725;border-color:#7a1725;color:#fff;}
+/* Range dates share a row instead of making the event inspector taller. */
+.rise-app .rise-date-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.rise-app .rise-date-fields .rise-field {min-width:0;}
+.rise-app .rise-range-hint {font-size:var(--r-type-caption);color:var(--r-muted);margin:0 0 4px;}
+.rise-app .rise-event-range {font-size:var(--r-type-caption);line-height:1.35;overflow-wrap:anywhere;margin-top:2px;}
+.rise-app .rise-month-event .rise-event-range {display:none;}
+/* Shared desktop/mobile checkbox chrome, independent of Obsidian's round defaults. */
+.rise-app input[type=checkbox],.rise-app button.rise-task-check {border-radius:2px;clip-path:none;mask:none;-webkit-mask:none;}
+.rise-app input[type=checkbox] {font-size:var(--r-type-body);width:1em;height:1em;min-width:1em;min-height:0;flex:0 0 1em;}
+.rise-app input.rise-editor-check {font-size:var(--r-type-button);}
+.rise-app .rise-calendar-option input[type=checkbox] {font-size:var(--r-type-button);color:var(--r-calendar-text);border-color:var(--r-calendar-line);background:var(--r-calendar-bg);accent-color:var(--r-calendar-line);}
+.rise-app .rise-calendar-option input[type=checkbox]:checked {color:var(--r-calendar-text);border-color:var(--r-calendar-text);background:var(--r-calendar-bg);}
+.rise-app .rise-calendar-option input[type=checkbox]::after {border-color:currentColor;}
+/* Less vertical chrome, not smaller mobile text or an obscured Save action. */
+.rise-app:not(.rise-compact) .rise-inspector {align-self:flex-start;height:auto;max-height:calc(100% - var(--rise-host-inset,36px));border-bottom:1px solid var(--r-line);}
+.rise-app.rise-constrained:not(.rise-compact) .rise-inspector {bottom:auto;}
+.rise-app .rise-inspector-top {padding:7px 14px;}
+.rise-app .rise-editor-form {padding:0 16px 8px;}
+.rise-app .rise-editor-tabs {margin-bottom:8px;}
+.rise-app .rise-editor-tabs button {height:30px;padding:0 10px 5px;}
+.rise-app input.rise-title-input {height:34px;font-size:var(--r-type-subheading);}
+.rise-app .rise-title-hint {margin:3px 0 8px;}
+.rise-app .rise-field {margin:7px 0;}
+.rise-app .rise-allday-toggle {margin:0;}
+
+/* Date rectangles share a row, rather than repeating disconnected daily cards. */
+.rise-app {--rise-ruler-width:58px;}
+.rise-app.rise-compact {--rise-ruler-width:50px;}
+.rise-app .rise-month-grid {display:flex;flex-direction:column;grid-template-rows:none;}
+.rise-month-week {position:relative;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));flex:1;min-height:calc(44px + var(--rise-month-rows)*24px + 36px);}
+.rise-month-week .rise-month-cell {position:relative;min-height:0;}
+.rise-month-week .rise-month-more {position:absolute;bottom:1px;left:0;z-index:2;}
+/* Only the week footer gains 12px. Keep the visible More row, event heights
+   and 24px event pitch unchanged; its 36px target fits below the last event. */
+.rise-month-week .rise-month-more::before {content:'';position:absolute;left:0;right:0;bottom:0;height:36px;}
+.rise-span-layer {display:grid;grid-template-columns:repeat(var(--rise-span-days),minmax(0,1fr));grid-auto-rows:26px;pointer-events:none;}
+.rise-month-spans {--rise-span-days:7;position:absolute;top:42px;left:0;right:0;grid-auto-rows:24px;}
+.rise-app .rise-allday {position:relative;}
+.rise-allday-spans {position:absolute;left:var(--rise-ruler-width);right:10px;top:4px;}
+.rise-app .rise-allday-label {padding:7px 4px 0;font-size:var(--r-type-caption);line-height:1.2;}
+.rise-app .rise-date-span {position:relative;display:flex;align-items:center;gap:3px;min-width:0;min-height:20px;height:22px;padding:2px 5px;margin:1px 3px;font-size:var(--r-type-caption);pointer-events:auto;}
+.rise-app .rise-month-spans .rise-date-span {height:21px;min-height:20px;margin:1px 2px;font-size:var(--r-type-caption);}
+.rise-date-span .rise-event-title {min-width:0;flex:1;align-items:center;}
+.rise-date-span .rise-event-title>span {white-space:nowrap;max-height:1.35em;text-overflow:ellipsis;}
+.rise-date-span .rise-event-range,.rise-date-span .rise-event-time,.rise-date-span .rise-event-location {display:none;}
+.rise-span-time {font-size:var(--r-type-caption);opacity:.8;white-space:nowrap;flex-shrink:0;}
+.rise-span-continuation {display:flex;flex:0 0 10px;}
+.rise-span-continuation svg {width:10px;height:10px;}
+.rise-app .rise-span-before {border-top-left-radius:0;border-bottom-left-radius:0;border-left-width:1px;}
+.rise-app .rise-span-after {border-top-right-radius:0;border-bottom-right-radius:0;}
+.rise-calendar-row {display:flex;align-items:center;position:relative;border-top:2px solid transparent;border-bottom:2px solid transparent;}
+.rise-calendar-row .rise-calendar-option {flex:1;min-width:0;margin:0;}
+.rise-calendar-row .rise-calendar-option span {overflow:hidden;white-space:nowrap;text-overflow:clip;}
+.rise-app .rise-calendar-grip {flex:0 0 22px;width:22px;height:26px;min-width:22px;padding:2px;color:var(--r-muted);cursor:grab;touch-action:none;}
+.rise-calendar-grip svg {width:13px;height:13px;}
+.rise-calendar-row.is-reordering {opacity:.45;}
+.rise-calendar-row.rise-reorder-before {border-top-color:var(--r-purple);}
+.rise-calendar-row.rise-reorder-after {border-bottom-color:var(--r-purple);}
+.rise-calendar-reorder-ghost {position:fixed;z-index:40;pointer-events:none;background:var(--r-surface);color:var(--r-text);border:1px solid var(--r-purple);border-radius:4px;padding:6px 12px;box-shadow:var(--r-shadow);font-size:var(--r-type-body);}
+.rise-app .rise-tasks-filter {border-top:1px solid var(--r-line);margin-top:5px;padding-top:9px;}
+
+/* Keep overflow access visible even when a long overlap starts above the viewport. */
+.rise-overflow-slot {position:absolute;z-index:2;overflow:visible;border:1px dashed var(--r-purple);border-radius:4px;background:var(--r-bg);min-height:26px;}
+.rise-app .rise-overflow-slot .rise-overflow-event {position:sticky;display:block;top:4px;left:auto;width:100%;height:auto;min-height:22px;padding:3px 2px;border:0;border-radius:6px;box-shadow:none;background:transparent;white-space:normal;text-align:center;line-height:1.35;}
+.rise-app .rise-time-fields label>span {margin-bottom:3px;}
+.rise-app .rise-field textarea {height:64px;min-height:56px;}
+.rise-app .rise-editor-footer {padding:8px 14px;}
+
+/* Optional workspace modules reuse Sunrise's fonts, colours, 4px cards and icons. */
+.rise-main {position:relative;}
+.rise-workspace-side {flex:0 0 320px;width:320px;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:var(--r-panel);border-left:1px solid var(--r-line);padding-bottom:var(--rise-host-inset,12px);}
+.rise-workspace-panel-header,.rise-workspace-toolbar {display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--r-line);flex-shrink:0;}
+.rise-workspace-panel-header h2,.rise-workspace-toolbar h2 {font-size:var(--r-type-subheading);font-weight:650;letter-spacing:-.3px;margin:0;flex:1;}
+.rise-workspace-rail {width:38px;flex:0 0 38px;border-left:1px solid var(--r-line);background:var(--r-bg);padding-top:8px;}
+.rise-workspace-nav {display:flex;align-items:center;gap:2px;}
+.rise-workspace-rail .rise-workspace-nav {flex-direction:column;gap:6px;}
+.rise-app .rise-workspace-nav button {width:26px;min-width:26px;height:28px;padding:4px;border-radius:4px;color:var(--r-muted);}
+.rise-app .rise-workspace-nav button.is-active {background:var(--r-purple-bg);color:var(--r-purple);}
+.rise-workspace-nav svg {width:15px;height:15px;}
+.rise-workspace-page {display:flex;flex:1;flex-direction:column;min-height:0;min-width:0;overflow:hidden;}
+.rise-workspace-controls {padding:10px 12px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;border-bottom:1px solid var(--r-line);}
+.rise-app .rise-workspace-controls input {width:100%;font-size:var(--r-type-body);height:32px;background:var(--r-bg);border:1px solid var(--r-line);border-radius:4px;box-shadow:none;}
+.rise-workspace-tabs {display:flex;gap:2px;min-width:0;flex-wrap:wrap;}
+.rise-app .rise-workspace-tabs button {height:27px;padding:3px 7px;font-size:var(--r-type-button);color:var(--r-muted);border-radius:4px;}
+.rise-app .rise-workspace-tabs .is-active {background:var(--r-hover);color:var(--r-purple);}
+.rise-workspace-list {overflow-y:auto;min-height:0;flex:1;padding:0 12px 14px;}
+.rise-workspace-group {font-size:var(--r-type-caption);letter-spacing:.4px;color:var(--r-muted);font-weight:600;margin:14px 0 7px;}
+.rise-workspace-empty {padding:20px 6px;color:var(--r-muted);font-size:var(--r-type-body);line-height:1.6;}
+.rise-task-composer {padding:12px;margin:0;border-bottom:1px solid var(--r-line);flex-shrink:0;}
+.rise-task-add-row {display:flex;align-items:center;gap:6px;}
+.rise-app .rise-task-add-row input {flex:1;min-width:0;width:0;height:32px;font-size:var(--r-type-button);border:1px solid var(--r-line);border-radius:4px;background:var(--r-bg);}
+.rise-app .rise-task-add-row button {height:30px;width:30px;min-width:30px;padding:5px;border-radius:4px;}
+.rise-task-add-details {display:flex;gap:7px;margin-top:7px;}
+.rise-app .rise-task-add-details input,.rise-app .rise-task-add-details select {min-width:0;width:50%;height:28px;padding:2px 5px;font-size:var(--r-type-caption);border-color:var(--r-line);border-radius:4px;background:var(--r-bg);}
+.rise-workspace-task {display:flex;align-items:flex-start;gap:9px;padding:11px 2px;border-bottom:1px solid var(--r-line);font-size:var(--r-type-button);color:var(--r-text);-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+.rise-gesture-active {touch-action:none!important;}
+.rise-compact .rise-workspace-list {padding-bottom:max(84px,calc(var(--rise-nav-inset,0px) + env(safe-area-inset-bottom,0px) + 56px));}
+.rise-workspace-task .rise-task-check {margin-top:4px;color:var(--r-calendar-text,var(--r-purple));}
+.rise-app .rise-task-copy {display:block;min-width:0;flex:1;text-align:left;font-size:var(--r-type-button);font-weight:500;height:auto;white-space:normal;overflow-wrap:anywhere;padding:0;line-height:1.45;}
+.rise-task-meta {display:block;margin-top:3px;font-size:var(--r-type-caption);font-weight:400;color:var(--r-muted);}
+.rise-workspace-task.is-done .rise-task-copy {text-decoration:line-through;opacity:.6;}
+.rise-app .rise-task-open-note {flex:0 0 22px;width:22px;min-width:22px;height:24px;padding:3px;color:var(--r-muted);}
+.rise-task-open-note svg {width:13px;height:13px;}
+.rise-notes-tools {display:flex;align-items:center;justify-content:space-between;}
+.rise-app .rise-note-capture {display:block;height:36px;text-align:left;border:1px solid var(--r-line);background:var(--r-bg);border-radius:4px;font-size:var(--r-type-button);padding:6px 10px;color:var(--r-muted);}
+.rise-notes-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;}
+.rise-workspace-side .rise-notes-grid {grid-template-columns:1fr;}
+.rise-note-card {border:1px solid var(--r-line);border-radius:4px;background:var(--r-bg);min-width:0;overflow:hidden;}
+.rise-app .rise-note-card-content {display:block;width:100%;height:auto;min-height:48px;text-align:left;padding:10px;font-size:var(--r-type-button);font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.4;}
+.rise-note-excerpt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;margin-top:6px;font-size:var(--r-type-body);font-weight:400;white-space:pre-wrap;color:var(--r-muted);}
+.rise-note-card-actions {display:flex;justify-content:flex-end;gap:3px;padding:1px 6px 5px;}
+.rise-app .rise-note-card-actions button {width:25px;min-width:25px;height:26px;padding:5px;color:var(--r-muted);}
+.rise-note-card-actions svg {width:13px;height:13px;}
+.rise-app .rise-note-card-actions button[aria-pressed=true] {color:var(--r-purple);background:var(--r-purple-bg);}
+.rise-note-editor {display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden;margin:0;}
+.rise-note-editor-top {display:flex;align-items:center;gap:4px;padding:7px 10px;flex-shrink:0;font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-note-editor-top>span {flex:1;}
+.rise-note-editor-top button[aria-pressed=true] {color:var(--r-purple);}
+.rise-note-scroll {display:flex;flex-direction:column;gap:10px;flex:1;min-height:0;}
+.rise-app .rise-note-scroll textarea.rise-title-input {flex:0 0 auto;min-height:28px;max-height:none;width:100%;}
+.rise-app .rise-note-body {display:block;resize:vertical;width:100%;min-height:160px;flex:1;border:0;box-shadow:none;padding:7px 1px;font-size:var(--r-type-button);line-height:1.6;background:transparent;color:var(--r-text);}
+.rise-note-preview {font-size:var(--r-type-button);line-height:1.6;min-height:100px;flex:1 0 auto;overflow-wrap:anywhere;}
+.rise-note-preview {--text-normal:var(--r-text);--text-muted:var(--r-muted);--background-primary:var(--r-panel);--background-secondary:var(--r-bg);--code-background:var(--r-bg);--code-normal:var(--r-text);--link-color:var(--r-purple);}
+.rise-note-footer {display:flex;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--r-line);flex-shrink:0;}
+.rise-app .rise-note-footer .rise-primary {margin-left:auto;min-width:90px;}
+.rise-app .rise-note-footer button {font-size:var(--r-type-button);height:32px;border-radius:4px;}
+.rise-constrained:not(.rise-compact) .rise-workspace-side {position:absolute;right:38px;top:0;bottom:var(--rise-host-inset,12px);padding-bottom:0;z-index:6;box-shadow:-8px 0 24px #0001;}
+.rise-compact .rise-toolbar:has(>.rise-workspace-nav) {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:38px 36px;gap:4px 8px;padding:6px 12px 4px;align-items:center;}
+.rise-compact .rise-toolbar:has(>.rise-workspace-nav) .rise-toolbar-date {grid-column:1;grid-row:1;min-width:0;overflow:hidden;white-space:nowrap;}
+.rise-app .rise-toolbar-date-button {display:inline-flex;align-items:baseline;gap:6px;height:auto;padding:4px 8px 4px 2px;margin-left:-2px;border:0;border-radius:6px;background:transparent;color:inherit;cursor:pointer;}
+.rise-app .rise-toolbar-date-button:hover {background:var(--r-hover);}
+.rise-compact .rise-toolbar:has(>.rise-workspace-nav) .rise-toolbar-actions {grid-column:2;grid-row:1;gap:6px;justify-self:end;}
+.rise-compact .rise-toolbar>.rise-workspace-nav {grid-column:1;grid-row:2;justify-content:flex-start;gap:6px;padding-top:0;}
+.rise-compact .rise-toolbar>.rise-workspace-nav button {width:34px;min-width:34px;height:32px;padding:5px;}
+.rise-compact .rise-toolbar:has(>.rise-workspace-nav) .rise-mobile-filters {grid-column:2;grid-row:2;justify-self:end;}
+.rise-compact .rise-workspace-toolbar {min-height:44px;padding:6px 12px;}
+.rise-compact .rise-workspace-toolbar h2 {font-size:var(--r-type-subheading);}
+.rise-app .rise-workspace-toolbar>.rise-primary {height:28px;width:28px;min-width:28px;padding:4px;}
+.rise-compact .rise-workspace-page {padding-bottom:max(var(--rise-host-inset,0px),var(--rise-keyboard-inset,0px));}
+.rise-compact .rise-workspace-controls input,.rise-compact .rise-task-add-row input,.rise-compact .rise-task-add-details input,.rise-compact .rise-task-add-details select,.rise-compact .rise-note-scroll input,.rise-compact .rise-note-body {font-size:var(--r-type-subheading);}
+.rise-compact .rise-task-add-details input,.rise-compact .rise-task-add-details select {height:32px;}
+.rise-compact .rise-note-body {min-height:140px;}
+.rise-today-drawer {background:var(--r-panel);border-top:1px solid var(--r-line);flex-shrink:0;z-index:6;display:flex;flex-direction:column;}
+.rise-app .rise-today-handle {width:100%;min-height:36px;height:36px;font-size:var(--r-type-button);color:var(--r-muted);padding:5px;touch-action:none;}
+.rise-today-handle::before {content:'';width:22px;height:3px;background:var(--r-line);border-radius:2px;display:inline-block;margin-right:9px;vertical-align:middle;}
+.rise-today-drawer.is-open {position:absolute;left:0;right:0;bottom:max(var(--rise-host-inset,0px),var(--rise-keyboard-inset,0px),var(--rise-nav-inset,0px));max-height:60%;border-radius:6px 6px 0 0;box-shadow:0 -8px 24px #0001;}
+.rise-today-list {overflow:auto;min-height:0;padding:0 14px;}
+.rise-today-drawer>.rise-text-button {align-self:flex-end;margin:4px 10px;}
+.rise-app.rise-compact .rise-today-drawer>.rise-text-button {height:36px;min-height:36px;flex-shrink:0;}
+.rise-tiny .rise-today-drawer.is-open {max-height:calc(100% - max(var(--rise-host-inset,0px),var(--rise-keyboard-inset,0px),var(--rise-nav-inset,0px)));}
+.rise-tiny .rise-today-drawer>.rise-text-button {margin-block:0;}
+.rise-short .rise-note-editor-top {padding:2px 8px;}
+.rise-short .rise-note-body {min-height:70px;}
+.rise-tiny .rise-workspace-toolbar,.rise-tiny .rise-note-editor-top,.rise-tiny .rise-note-editor .rise-workspace-tabs {display:none;}
+.rise-tiny .rise-note-body {min-height:44px;}
+.rise-tiny .rise-note-footer {height:36px;padding:2px 8px;}
+.workspace-leaf-content[data-type="sunrise-calendar-view"]:has(.rise-tiny.rise-extension-editing)>.view-header {display:none;}
+.rise-app.rise-compact .rise-editor-form {padding:0 16px 8px;}
+.rise-app.rise-compact .rise-field {margin:8px 0;}
+.rise-app.rise-compact .rise-editor-tabs button {height:36px;}
+.rise-app.rise-compact input.rise-title-input {height:36px;font-size:var(--r-type-subheading);}
+.rise-app.rise-compact .rise-field input,.rise-app.rise-compact .rise-field select {min-height:36px;height:36px;}
+.rise-app.rise-compact .rise-time-fields input {height:36px;}
+.rise-app.rise-compact .rise-editor-footer {padding:7px 14px max(7px,env(safe-area-inset-bottom));}
+.rise-app.rise-tiny .rise-editor-form {padding:0 12px 5px;}
+.rise-app.rise-tiny .rise-field {margin:4px 0;}
+.rise-app.rise-tiny .rise-editor-footer {padding:2px 8px;}
+.sunrise-calendar-modal .sunrise-palette-version {font-size:var(--r-type-caption);color:var(--r-muted);margin-top:-4px;}
+
+/* Motion copies are clipped, non-interactive and excluded from accessibility.
+   Only transforms/opacity animate; heights, positions and Markdown writes never wait. */
+.rise-motion-layer {position:absolute;z-index:30;overflow:hidden;contain:layout paint;background:var(--r-bg);pointer-events:none!important;}
+.rise-theme-fade-layer {z-index:90;}
+.rise-motion-layer,.rise-motion-layer * {pointer-events:none!important;user-select:none!important;}
+.rise-touch-ghost {left:0;top:0;}
+/* 0.9: the same Sunrise surfaces, 4px cards, typography and small Lucide actions. */
+.sunrise-calendar-modal,.rise-prompt {font-family:var(--sunrise-font);}
+.rise-app .rise-task-nav {display:flex;align-items:center;gap:9px;width:100%;height:auto;min-height:34px;margin:2px 0;text-align:left;font-size:var(--r-type-button);padding:6px 8px;overflow-wrap:anywhere;}
+.rise-task-nav svg {width:15px;height:15px;flex-shrink:0;}
+.rise-app .rise-task-nav.is-active {color:var(--r-purple);background:var(--r-purple-bg);}
+.rise-tasks-sidebar .rise-brand {font-size:var(--r-type-heading);letter-spacing:-.8px;margin-bottom:22px;}
+.rise-task-view-controls {display:flex;align-items:center;gap:5px;}
+.rise-app .rise-task-view-controls select {flex:1;min-width:0;height:30px;}
+.rise-task-board-heading {font-size:var(--r-type-subheading);font-weight:600;margin:0;letter-spacing:-.3px;}
+.rise-tasks-board-page>.rise-workspace-controls {flex-direction:row;align-items:center;gap:20px;padding:12px 18px;}
+.rise-app .rise-tasks-board-page>.rise-workspace-controls input {max-width:260px;margin-left:auto;}
+.rise-tasks-board-page>.rise-task-composer {max-width:480px;width:100%;border-bottom:0;padding:12px 18px;}
+.rise-task-board {display:flex;gap:14px;overflow:auto;min-height:0;flex:1;align-items:flex-start;padding:4px 18px max(18px,var(--rise-host-inset,12px));cursor:grab;}
+.rise-task-board.is-panning {cursor:grabbing;user-select:none;}
+.rise-task-board .rise-task-column {cursor:default;}
+.rise-task-column {flex:0 0 310px;width:310px;max-height:100%;display:flex;flex-direction:column;border:1px solid var(--r-line);border-radius:4px;background:var(--r-panel);overflow:auto;}
+.rise-task-column-head {display:flex;align-items:center;gap:8px;padding:10px;border-bottom:1px solid var(--r-line);position:sticky;top:0;background:var(--r-panel);z-index:1;}
+.rise-task-column-head h3 {font-size:var(--r-type-button);font-weight:600;min-width:0;overflow-wrap:anywhere;flex:1;margin:0;}
+.rise-task-column-head>span {font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-task-column-body,.rise-task-completed {padding:0 9px;}
+.rise-task-completed summary {padding:10px 0;font-size:var(--r-type-caption);color:var(--r-muted);cursor:pointer;}
+.rise-app .rise-workspace-task {gap:6px;}
+.rise-app .rise-workspace-task .rise-task-star,.rise-app .rise-workspace-task .rise-task-more {width:22px;min-width:22px;height:24px;padding:3px;flex:0 0 22px;color:var(--r-muted);}
+.rise-task-star svg,.rise-task-more svg {width:14px;height:14px;}
+.rise-app .rise-workspace-task .rise-task-star.is-active {color:var(--r-purple);}
+.rise-task-star.is-active svg {fill:var(--r-purple-bg);}
+.rise-task-drag-handle {color:var(--r-muted);cursor:grab;flex:0 0 10px;align-self:center;}
+.rise-task-drag-handle svg {width:10px;height:15px;}
+.rise-list-grip {display:flex;align-items:center;cursor:grab;touch-action:none;padding:6px 2px;}
+.rise-list-grip svg {width:15px;height:15px;color:var(--r-muted);}
+.modal.sunrise-calendar-modal button.rise-list-grip {border:0;background:transparent;box-shadow:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+.modal.sunrise-calendar-modal .rise-list-grip * {-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;}
+.is-mobile .modal.sunrise-calendar-modal .rise-list-grip {flex:0 0 44px;width:44px;height:44px;min-width:44px;min-height:44px;padding:0;justify-content:center;}
+.rise-list-manager-actions {display:flex;gap:5px;justify-content:flex-end;margin-top:5px;}
+.rise-list-manager-actions button {width:27px;height:27px;padding:5px;}
+.rise-list-manager-actions svg {width:14px;height:14px;}
+.rise-app .is-drop-target,.sunrise-calendar-modal .is-drop-target {outline:2px solid var(--r-purple);outline-offset:-2px;background:var(--r-focus);}
+.sunrise-calendar-modal .rise-touch-ghost {position:fixed;z-index:1000;pointer-events:none;padding:7px 12px;border:1px solid var(--r-purple);border-radius:4px;background:var(--r-panel);color:var(--r-text);}
+.rise-app .rise-note-card-content {padding:0;}
+.rise-note-card-copy {display:block;padding:10px;}
+.rise-note-cover {display:block;width:100%;aspect-ratio:16/9;height:auto;object-fit:cover;border-bottom:1px solid var(--r-line);}
+.rise-note-preview img,.rise-note-preview .image-embed {max-width:100%;height:auto;}
+.rise-note-preview .image-embed img {object-fit:contain;}
+.rise-compact .rise-note-preview img,.workspace-split:is(.mod-left-split,.mod-right-split) .rise-note-preview img {max-height:200px;width:auto;max-width:100%;object-fit:contain;}
+.rise-app.rise-theme-light .rise-note-preview :is(.image-embed[src*="#invert" i] img,img[src*="#invert" i]),
+.rise-app.rise-theme-light img.rise-image-invert {filter:none;}
+.theme-dark .rise-theme-system .rise-note-preview :is(.image-embed[src*="#invert" i] img,img[src*="#invert" i]),
+.rise-app.rise-theme-dark .rise-note-preview :is(.image-embed[src*="#invert" i] img,img[src*="#invert" i]),
+.theme-dark .rise-theme-system img.rise-image-invert,
+.rise-app.rise-theme-dark img.rise-image-invert {filter:invert(1) hue-rotate(180deg);}
+.rise-compact .rise-note-cover {aspect-ratio:16/9;}
+.rise-compact .rise-task-list .rise-workspace-task {padding-top:13px;padding-bottom:13px;}
+/* UI review checkpoint: only workspace tools change here, not the global scale. */
+.rise-task-view-controls {width:100%;min-width:0;}
+.rise-task-view-controls .rise-search-toggle {order:1;}
+.rise-task-view-controls>.rise-icon:not(.rise-search-toggle) {order:2;}
+.rise-task-view-controls>h2 {flex:1;}
+.rise-app .rise-toolbar-search {flex:1;min-width:0;width:0;}
+.rise-app .rise-search-cancel {flex-shrink:0;}
+.rise-app.rise-compact .rise-search-cancel {height:36px;min-height:36px;}
+.rise-app .rise-task-composer {padding-top:8px;padding-bottom:8px;}
+.rise-app .rise-task-add-row input {width:100%;height:34px;}
+.rise-task-composer>.rise-task-add-details {display:none;}
+.rise-task-composer.is-composing>.rise-task-add-details {display:flex;}
+.rise-quick-date {position:relative;display:flex;flex:1;align-items:center;justify-content:flex-start;gap:6px;min-width:0;height:32px;padding:0 8px;border:1px solid var(--r-line);border-radius:6px;font-size:var(--r-type-body);}
+.rise-quick-date>span {display:flex;align-items:center;white-space:nowrap;}
+.rise-quick-date svg {width:14px;height:14px;color:var(--r-muted);}
+.rise-app .rise-quick-date input {position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+.rise-quick-date:focus-within {outline:2px solid var(--r-purple);outline-offset:-2px;}
+.rise-app .rise-task-add-details>select {flex:1;height:32px;}
+.rise-compact-note-tools {gap:3px;min-width:0;}
+.rise-app .rise-compact-note-tools .rise-note-capture {flex:1;min-width:0;width:0;height:34px;padding:6px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:var(--r-type-body);}
+.rise-compact-note-tools>.rise-icon {flex-shrink:0;}
+.rise-compact-note-tools>.rise-search-toggle {order:1;}
+.rise-compact-note-tools>.rise-icon:not(.rise-search-toggle) {order:2;}
+.rise-app .rise-task-view-controls>.rise-icon,.rise-app .rise-compact-note-tools>.rise-icon {height:36px;width:36px;min-width:36px;}
+.rise-task-board-page>.rise-workspace-controls {display:block;}
+@media (prefers-reduced-motion:reduce) {
+  .rise-app *,.rise-app *::before,.rise-app *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important;}
+  .rise-app .rise-motion-layer {display:none!important;}
+}
+/* Approved Sunrise type/radius roles. Dense calendar cells and checkboxes are exceptions. */
+.rise-app,.sunrise-calendar-modal,.rise-prompt,.sunrise-native-fields {--r-type-caption:11px;--r-type-body:12px;--r-type-button:13px;--r-type-subheading:16px;--r-type-heading:22px;--r-radius-dense:4px;--r-radius-control:6px;--r-radius-overlay:12px;}
+.modal-container .modal:is(.sunrise-calendar-modal,.rise-prompt) {border-radius:var(--r-radius-overlay);}
+.modal:is(.sunrise-calendar-modal,.rise-prompt),.sunrise-native-fields {font-family:var(--sunrise-font);}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) {font-size:var(--r-type-body);}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) .modal-title {font-size:var(--r-type-subheading);}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) :is(input:not([type=checkbox]),select,textarea) {font-size:var(--r-type-body);border-radius:var(--r-radius-control);}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) :where(button) {-webkit-appearance:none;appearance:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.4;padding:6px 9px;border:1px solid var(--r-line);border-radius:var(--r-radius-control);background:var(--r-hover);color:var(--r-text);box-shadow:none;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) button.mod-cta {background:var(--r-purple);border-color:var(--r-purple);color:#fff;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) .rise-prompt-actions {display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:16px;flex-wrap:wrap;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) .rise-prompt-actions button {min-height:36px;padding:0 14px;border-radius:var(--r-radius-control,6px);font-weight:500;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) .rise-prompt-actions button.rise-prompt-cancel {background:var(--r-panel,#fff);border:1px solid var(--r-line-strong,rgba(33,31,59,.18));color:var(--r-text,#1d1d1f);}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) .rise-prompt-actions button.rise-prompt-cancel:hover {background:var(--r-hover,rgba(33,31,59,.06));}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) button:is(.sunrise-destructive,.mod-warning,.mod-destructive) {background:#b42335;border:1px solid #b42335;color:#fff;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) button:is(.sunrise-destructive,.mod-warning,.mod-destructive):hover {background:#981b2b;border-color:#981b2b;color:#fff;}
+/* Native WebKit menulists may cap the painted control at 44px even when the
+   16px compatibility input asks for 48px. Custom appearance lets it fill its
+   reserved 36px VISUAL/hit box instead of shrinking to 33px after scaling. */
+.modal.sunrise-calendar-modal select,.sunrise-native-fields select,.rise-app select {-webkit-appearance:none;appearance:none;padding:4px 27px 4px 9px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2389899f' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 7px center;background-size:14px;}
+.rise-app .rise-field select,.rise-app .rise-task-view-controls select,.rise-app .rise-task-add-details select {padding-right:27px;}
+/* Own the search field skin; the compatibility adapter reserves its used/min
+   height before scaling, including when it is initially hidden. */
+.rise-app input[type=search] {-webkit-appearance:none;appearance:none;}
+.sunrise-ics-file {display:flex;align-items:center;gap:8px;min-width:0;}
+.sunrise-ics-file button {flex-shrink:0;}
+.sunrise-ics-file span {font-size:var(--r-type-body);min-width:0;overflow-wrap:anywhere;}
+.modal.sunrise-calendar-modal .sunrise-ics-actions .setting-item-info {display:none;}
+.modal.sunrise-calendar-modal .sunrise-ics-actions {margin:8px 0;}
+.modal.sunrise-calendar-modal .sunrise-ics-actions .setting-item {padding:0;border:0;}
+.modal.sunrise-calendar-modal .sunrise-ics-actions .setting-item-control {display:flex;align-items:stretch;flex:1 1 100%;width:100%;flex-wrap:nowrap;gap:6px;}
+.modal.sunrise-calendar-modal .sunrise-ics-actions button {flex:1 1 auto;padding:6px;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) :is(button,input,select,textarea):focus,.sunrise-native-fields :is(button,input,select,textarea):focus {outline:none;box-shadow:none;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) :is(button,input,select,textarea):focus-visible,.sunrise-native-fields :is(button,input,select,textarea):focus-visible {outline:2px solid var(--r-purple,#7161ec);outline-offset:-2px;border-radius:var(--r-radius-control);box-shadow:none;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) .modal-close-button {border-radius:var(--r-radius-control);}
+.sunrise-calendar-modal .modal-title {flex-shrink:0;}
+/* Obsidian's mobile WebView can keep both vh and visualViewport at full height
+   while its native keyboard covers the bottom. Use the host keyboard inset for
+   BOTH the centering area and the scrollable dialog's maximum height. */
+.is-mobile .modal-container:has(>.modal:is(.sunrise-calendar-modal,.rise-prompt)) {box-sizing:border-box;height:100%;min-height:0;align-items:center;padding:12px;padding-top:max(12px,env(safe-area-inset-top,0px));padding-bottom:calc(var(--keyboard-height,0px) + max(12px,env(safe-area-inset-bottom,0px)));}
+/* A landscape keyboard may leave only ~100px. Scroll the ENTIRE owned modal:
+   a fixed title + padding otherwise leave an untouchably tiny body scroller. */
+.is-mobile .modal-container .modal:is(.sunrise-calendar-modal,.rise-prompt) {display:block;min-height:0;max-height:calc(100vh - var(--keyboard-height,0px) - 24px);max-height:calc(100dvh - var(--keyboard-height,0px) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 24px);overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;}
+.is-mobile .modal-container .modal:is(.sunrise-calendar-modal,.rise-prompt) .modal-content {height:auto;min-height:0;max-height:none;overflow:visible;}
+.rise-app button {display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.modal:is(.sunrise-calendar-modal,.rise-prompt) button {font-size:var(--r-type-button);}
+.rise-app :is(.rise-workspace-nav button,.rise-workspace-tabs button,.rise-task-add-row button,.rise-note-capture,.rise-note-footer button),.modal.sunrise-calendar-modal :is(input.sunrise-calendar-name,.sunrise-calendar-edit>button,button.sunrise-color-option,.setting-item-control>button,.setting-item-control>select),.sunrise-color-picker>summary {border-radius:var(--r-radius-control);}
+.modal.sunrise-calendar-modal :is(.sunrise-calendar-edit>button,button.sunrise-color-option,.setting-item-control>button) {font-size:var(--r-type-button);}
+.sunrise-native-fields .setting-item-control :is(input:not([type=checkbox]),select,textarea) {font-size:var(--r-type-body);border-radius:var(--r-radius-control);}
+.sunrise-native-fields .setting-item-control button {font-size:var(--r-type-button);border-radius:var(--r-radius-control);}
+.sunrise-native-fields :is(p,.setting-item-name) {font-size:var(--r-type-body);}
+.sunrise-native-fields .setting-item-description {font-size:var(--r-type-caption);}
+.sunrise-native-fields :is(h3,.setting-item-heading .setting-item-name) {font-size:var(--r-type-subheading);}
+.sunrise-native-fields h2 {font-size:var(--r-type-heading);}
+/* Real hit areas, not merely 36px-looking labels. Native iOS wrappers preserve
+   this visual box while keeping their actual input font at 16px. */
+.is-mobile .modal:is(.sunrise-calendar-modal,.rise-prompt) :is(button,input:not([type=checkbox]),select,summary),.is-mobile .sunrise-native-fields :is(button,input:not([type=checkbox]),select),.rise-app.rise-compact :is(input:not([type=checkbox]),select,.rise-editor-footer button,.rise-note-footer button,.rise-workspace-tabs button) {min-height:36px;}
+.is-mobile .modal:is(.sunrise-calendar-modal,.rise-prompt) :is(button,select),.is-mobile .sunrise-native-fields button {min-width:36px;}
+.is-mobile .modal:is(.sunrise-calendar-modal,.rise-prompt) .modal-close-button {width:36px;height:36px;display:flex;align-items:center;justify-content:center;}
+.rise-app.rise-compact .rise-quick-date {height:36px;}
+.rise-app.rise-compact.rise-tiny .rise-editor-footer {height:40px;min-height:40px;}
+.rise-app :is(input:not([type=checkbox]),select,textarea),.modal.sunrise-calendar-modal :is(input,select,textarea,button) {border-radius:var(--r-radius-control);}
+.rise-app :is(.rise-task-nav,.rise-note-capture,.rise-agenda-date,.rise-month-more) {justify-content:flex-start;}
+.rise-app :is(.rise-task-copy,.rise-note-card-content) {display:block;text-align:left;}
+.rise-app .rise-icon {align-items:center;justify-content:center;padding:0;flex-shrink:0;line-height:1;}
+.rise-app .rise-schedule {display:inline-flex;align-items:center;justify-content:center;gap:6px;}
+.rise-app.rise-compact .rise-schedule {width:36px;min-width:36px;height:36px;padding:0;}
+.rise-app.rise-compact .rise-icon:not(.rise-task-check) {min-width:36px;width:36px;height:36px;}
+/* The mobile cell selects its day; its desktop-only Add icon must not reserve
+   invisible width and push the centered date circle outside the first column. */
+.rise-app.rise-compact .rise-month-add {display:none;}
+.rise-app .rise-mini-head {font-size:var(--r-type-subheading);}
+.rise-app .rise-section-label {font-size:var(--r-type-caption);}
+.rise-app .rise-calendar-option {font-size:var(--r-type-button);}
+.rise-app .rise-toolbar h2 {font-size:var(--r-type-heading);}
+.rise-app .rise-year {font-size:var(--r-type-subheading);}
+.rise-app .rise-day-number {display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;flex:0 0 28px;border-radius:50%;line-height:1;}
+.rise-app .rise-mini-date.is-today {width:24px;height:24px;justify-self:center;border-radius:50%;}
+.rise-app .rise-month-cell.is-today .rise-month-date {width:29px;height:29px;min-width:29px;flex-shrink:0;border-radius:50%;}
+.rise-app :is(.rise-month-cell,.rise-day-header).is-today button:is(.rise-month-date,.rise-day-number),.rise-app button.rise-mini-date.is-today {border-radius:50%;}
+.rise-app .rise-event {font-size:var(--r-type-body);display:flex;flex-direction:column;justify-content:center;}
+.rise-app .rise-event-title {align-items:flex-start;line-height:1.4;min-width:0;}
+.rise-app .rise-event-title>span:first-of-type {min-width:0;flex:1;}
+.rise-app .rise-month-event,.rise-app .rise-date-span {flex-direction:row;align-items:center;justify-content:flex-start;font-size:var(--r-type-body);border-radius:var(--r-radius-dense);}
+.rise-app .rise-date-span.rise-span-before {border-top-left-radius:0;border-bottom-left-radius:0;}
+.rise-app .rise-date-span.rise-span-after {border-top-right-radius:0;border-bottom-right-radius:0;}
+.rise-app .rise-month-event .rise-event-title {font-size:var(--r-type-body);align-items:center;}
+.rise-app .rise-month-event .rise-event-title>span {text-overflow:ellipsis;}
+.rise-app .rise-month-spans .rise-date-span {height:22px;font-size:var(--r-type-body);}
+.rise-app .rise-month-event-time,.rise-app .rise-event-time,.rise-app .rise-span-time {font-size:var(--r-type-caption);}
+.rise-app .rise-event-title .rise-task-check {margin-top:2px;}
+.rise-app .rise-date-span .rise-task-check,.rise-app .rise-month-event .rise-task-check {margin-top:0;}
+.rise-app .rise-allday-spans .rise-event-title .rise-task-check {margin-top:1.5px;}
+.rise-app .rise-workspace-task .rise-task-check {margin-top:2px;}
+.rise-app .rise-workspace-task>.rise-icon:not(.rise-task-check) {width:26px;min-width:26px;height:26px;margin-top:-3px;}
+.rise-app.rise-compact .rise-workspace-task>.rise-icon:not(.rise-task-check) {width:36px;min-width:36px;height:36px;margin-top:-8px;}
+/* Reserve a real row control instead of a 36px pseudo target competing with
+   the neighbouring title button. Keep the 14px glyph on the first text line. */
+.rise-app.rise-compact .rise-workspace-task button.rise-task-check {flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;border:0;margin:calc((1.45em - 44px)/2) 0;}
+.rise-app.rise-compact .rise-workspace-task .rise-task-check::before {inset:auto;width:14px;height:14px;box-sizing:border-box;left:50%;top:50%;transform:translate(-50%,-50%);border:1.25px solid currentColor;border-radius:2px;}
+.rise-app.rise-compact .rise-workspace-task .rise-task-check svg {width:11.5px;height:11.5px;}
+.rise-app .rise-workspace-task {gap:7px;}
+.rise-app .rise-editor-title {align-items:flex-start;}
+.rise-app input.rise-editor-check {margin:5px 0 0;}
+/* Reserve room, not just an extended hit box. Native Android touch adjustment
+   may prefer adjacent form controls when a transparent target touches them.
+   A 44px native surface with real clearance contains the unchanged 14px glyph;
+   the title host aligns its first line without shifting a prepared iOS input. */
+.rise-editor-title-text {display:block;flex:1;min-width:0;}
+.rise-editor-title-text>.rise-native-control {display:block;min-height:36px;}
+.rise-app .rise-editor-title.is-task {gap:12px;padding-top:4px;}
+.rise-editor-title.is-task .rise-editor-title-text {padding-top:10px;}
+.rise-editor-check-hit {display:flex;align-items:center;justify-content:center;position:relative;flex:0 0 44px;width:44px;height:44px;margin:0;cursor:pointer;}
+.rise-app .rise-editor-check-hit input.rise-editor-check {flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;border:0;background:var(--r-panel);}
+.rise-app .rise-editor-check-hit input.rise-editor-check::before {content:'';position:absolute;left:15px;top:15px;width:14px;height:14px;border:1.25px solid currentColor;border-radius:2px;}
+/* Same tick proportions as the 14px checkbox's 11.5px inner box. */
+.rise-app .rise-editor-check-hit input.rise-editor-check::after {left:19.7px;top:16.825px;width:3.45px;height:6.9px;}
+.rise-app .rise-editor-check-hit input.rise-editor-check:focus-visible {outline:none;}
+.rise-app .rise-editor-check-hit input.rise-editor-check:focus-visible::before {outline:2px solid var(--r-purple);outline-offset:-2px;}
+.rise-app .rise-editor-footer button:is(.rise-primary,.rise-text-button) {font-size:var(--r-type-button);}
+.rise-app.rise-compact .rise-mobile-tabs button {height:36px;min-height:36px;font-size:var(--r-type-button);}
+.rise-app.rise-compact button:is(.rise-month-date,.rise-day-number) {position:relative;}
+.rise-app.rise-compact button:is(.rise-month-date,.rise-day-number)::before {content:'';position:absolute;width:36px;height:36px;left:50%;top:50%;transform:translate(-50%,-50%);}
+.rise-app :is(input,textarea).rise-title-input,.rise-app.rise-compact :is(input,textarea).rise-title-input {font-size:var(--r-type-body);letter-spacing:0;line-height:1.4;}
+.rise-app .rise-field :is(input,select,textarea),.rise-app.rise-compact .rise-field :is(input,select,textarea),.rise-app .rise-time-fields input,.rise-app.rise-compact .rise-time-fields input {font-size:var(--r-type-body);}
+.rise-app.rise-compact .rise-field select {color:var(--r-text);-webkit-text-fill-color:var(--r-text);opacity:1;text-align:start;}
+.rise-app .rise-workspace-controls input,.rise-app.rise-compact .rise-workspace-controls input,.rise-app .rise-task-add-row input,.rise-app.rise-compact .rise-task-add-row input,.rise-app .rise-task-add-details select,.rise-app.rise-compact .rise-task-add-details select {font-size:var(--r-type-body);}
+.rise-app .rise-note-body,.rise-app.rise-compact .rise-note-body,.rise-app .rise-note-preview {font-size:var(--r-type-body);}
+.rise-note-tags {display:flex;flex-wrap:wrap;gap:4px;padding:0 10px 5px;}
+.rise-app .rise-note-tags button {font-size:var(--r-type-caption);height:auto;min-height:22px;padding:2px 5px;border-radius:var(--r-radius-dense);background:var(--r-hover);color:var(--r-muted);}
+.rise-app.rise-compact .rise-note-tags button {min-height:36px;min-width:36px;}
+.rise-app.rise-compact .rise-compact-note-tools .rise-note-capture {height:36px;}
+.rise-reminder {margin:14px 0;}
+.rise-reminder-head {display:flex;align-items:center;gap:8px;font-size:var(--r-type-body);}
+.rise-reminder-toggle.is-active {color:var(--r-purple);background:var(--r-focus);}
+.rise-reminder-hint,.rise-reminder-at {font-size:var(--r-type-caption);color:var(--r-muted);overflow-wrap:anywhere;}
+.rise-reminder-marker {display:inline-flex!important;align-items:center;justify-content:center;flex:0 0 11px!important;width:11px;height:16px;}
+.rise-reminder-marker svg {width:10px;height:10px;}
+.rise-delayed-tooltip {position:fixed;z-index:10000;max-width:min(280px,calc(100vw - 12px));padding:6px 9px;background:var(--background-modifier-message,#202124);color:var(--text-on-accent,#fff);font:12px/1.4 var(--sunrise-font);border-radius:6px;box-shadow:0 3px 12px #0003;pointer-events:none;overflow-wrap:anywhere;}
+/* The class comes from real PointerEvents, not unreliable Electron hover media.
+   aria-label stays accessible. Touch removes the class before native long-press. */
+.rise-mouse-hover,.rise-mouse-hover * {--no-tooltip:true;}
+/* iOS native controls are 16px BEFORE focus, scaled inside a reserved layout box.
+   Visible text remains its body/button role; hit areas and user zoom are kept. */
+.rise-native-control {display:block;position:relative;min-height:0;overflow:hidden;overflow:clip;}
+.rise-native-control:has(>[hidden]) {display:none!important;}
+.rise-native-control:has(>:focus-visible) {outline:2px solid var(--r-purple,#7161ec);outline-offset:-2px;}
+.rise-native-control.rise-native-note-body {min-height:160px;}
+.rise-compact .rise-native-control.rise-native-note-body {min-height:140px;}
+.rise-short .rise-native-control.rise-native-note-body {min-height:70px;}
+.rise-tiny .rise-native-control.rise-native-note-body {min-height:44px;}
+
+/* 0.10.1 batch 1: Google-Tasks-style board, kept in Sunrise tokens. */
+.rise-tasks-board-page>.rise-workspace-controls {display:flex;flex-direction:row;align-items:center;justify-content:flex-end;padding:10px 18px 6px;}
+.rise-task-board-controls {width:auto;min-width:0;margin-left:auto;}
+.rise-task-board {gap:16px;align-items:flex-start;padding:4px 18px max(18px,var(--rise-host-inset,12px));}
+.rise-app.rise-editing .rise-task-board {padding-right:380px;}
+.rise-workspace-task.is-editing {border-color:var(--r-purple);box-shadow:0 0 0 2px var(--r-purple-soft,rgba(124,109,242,.2));}
+.rise-task-column {border:0;border-radius:var(--r-radius-control);box-shadow:0 1px 2px #211f3b08,0 8px 24px #211f3b0d;padding:0 0 8px;}
+.rise-task-column-head {border-bottom:0;padding:11px 8px 3px 12px;cursor:grab;touch-action:pan-x;}
+.rise-task-column-head:active {cursor:grabbing;}
+.rise-app .rise-task-list-menu {width:28px;min-width:28px;height:28px;padding:5px;}
+.rise-app .rise-task-column-add {display:flex;align-items:center;justify-content:flex-start;gap:7px;width:calc(100% - 16px);height:32px;margin:1px 8px 3px;padding:0 7px;color:var(--r-purple);font-size:var(--r-type-button);font-weight:500;}
+.rise-task-column-add span:first-child {display:flex;align-items:center;}
+.rise-task-column-add svg {width:14px;height:14px;}
+.rise-task-column-composer {padding:2px 10px 5px;}
+.rise-app .rise-task-column-composer input {width:100%;height:32px;padding:3px 8px;font-size:var(--r-type-body);}
+.rise-task-column-body {padding:0 8px;}
+.rise-task-column .rise-workspace-task {border-bottom:0;border-radius:var(--r-radius-control);padding:9px 3px;}
+.rise-task-column .rise-workspace-task:hover {background:var(--r-hover);}
+.rise-task-column .rise-workspace-task.is-drop-before {box-shadow:inset 0 2px 0 var(--r-purple);}
+.rise-task-column .rise-workspace-task.is-drop-after {box-shadow:inset 0 -2px 0 var(--r-purple);}
+.rise-task-meta {display:flex;flex-wrap:wrap;align-items:center;gap:3px;}
+.rise-task-date-pill {display:inline-flex;align-items:center;min-height:18px;padding:1px 5px;border-radius:var(--r-radius-dense);background:var(--r-hover);color:var(--r-muted);}
+.rise-task-date-pill.is-overdue {background:rgba(240,64,73,.11);color:#c43943;}
+.rise-task-list-name {color:var(--r-muted);}
+.rise-task-smart-column {flex-basis:360px;width:360px;}
+.rise-task-board-empty {align-self:center;margin:40px auto;max-width:280px;text-align:center;}
+.rise-task-list-toggle {display:flex;align-items:center;gap:9px;min-height:32px;padding:6px 8px;border-radius:var(--r-radius-control);font-size:var(--r-type-button);cursor:pointer;overflow-wrap:anywhere;}
+.rise-task-list-toggle:hover {background:var(--r-hover);}
+.rise-task-list-toggle input {font-size:var(--r-type-button);}
+.rise-task-create-list {margin-top:8px;color:var(--r-muted);}
+.rise-touch-ghost {position:fixed;z-index:1000;pointer-events:none;max-width:240px;padding:7px 12px;border:1px solid var(--r-purple);border-radius:var(--r-radius-control);background:var(--r-panel);color:var(--r-text);box-shadow:0 8px 20px #211f3b24;transform:translate(8px,8px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rise-task-column.is-drop-target {outline:2px solid var(--r-purple);outline-offset:-2px;}
+
+/* 0.10.1 batch 2: sidebar composer first, picker second, sortable custom order. */
+.rise-tasks-page:not(.rise-tasks-board-page)>.rise-workspace-controls {gap:7px;padding:10px 12px 9px;}
+.rise-task-sidebar-composer {flex:1;min-width:0;display:flex;order:0;}
+.rise-task-sidebar-composer .rise-task-composer {flex:1;min-width:0;padding:0;border-bottom:0;}
+.rise-tasks-page:not(.rise-tasks-board-page) .rise-task-view-controls {align-items:flex-start;}
+.rise-task-picker {position:relative;display:flex;align-items:center;width:100%;min-width:0;}
+.rise-app .rise-task-picker select {flex:1;min-width:0;width:100%;height:32px;padding-right:27px;font-size:var(--r-type-button);background-image:none;}
+.rise-task-picker-chevron {position:absolute;right:8px;display:flex;align-items:center;justify-content:center;width:16px;height:16px;color:var(--r-muted);pointer-events:none;}
+.rise-task-picker-chevron svg {width:14px;height:14px;}
+.rise-task-list .rise-workspace-task.is-drop-before {box-shadow:inset 0 2px 0 var(--r-purple);}
+.rise-task-list .rise-workspace-task.is-drop-after {box-shadow:inset 0 -2px 0 var(--r-purple);}
+
+/* 0.10.1 batch 3: note cards use rendered preview and direct actions. */
+.rise-note-card-content {cursor:pointer;}
+.rise-note-card-content:focus-visible {outline:2px solid var(--r-purple);outline-offset:-2px;}
+.rise-note-card-preview {margin-top:6px;max-height:calc(1.45em * 7);overflow:hidden;font-size:var(--r-type-body);font-weight:400;line-height:1.45;color:var(--r-muted);}
+.rise-note-card-preview :is(p,ul,ol,blockquote,pre) {margin-block-start:0;margin-block-end:.45em;}
+.rise-note-card-preview :is(h1,h2,h3,h4,h5,h6) {margin:.35em 0 .25em;font-size:var(--r-type-button);line-height:1.35;color:var(--r-text);}
+.rise-note-card-preview img {max-width:100%;max-height:120px;object-fit:cover;border-radius:var(--r-radius-dense);}
+.rise-note-card-preview .tag,.rise-note-preview .tag {display:inline-flex;align-items:center;min-height:20px;padding:1px 6px;border-radius:999px;background:var(--r-purple-bg);color:var(--r-purple);text-decoration:none;font-size:var(--r-type-caption);font-weight:600;}
+.rise-note-card-actions {flex-wrap:wrap;}
+.rise-app.rise-compact .rise-note-card-actions button {width:36px;min-width:36px;height:36px;padding:9px;}
+
+/* 0.10.1 batch 4: circular mobile markers, clearer form affordances and Rise checkboxes. */
+.rise-app button:is(.rise-month-date,.rise-day-number),.rise-app button.rise-mini-date {display:inline-flex;align-items:center;justify-content:center;padding:0!important;line-height:1;aspect-ratio:1/1;flex:none;}
+.rise-app .rise-month-cell.is-today .rise-month-date {width:29px;height:29px;min-width:29px;min-height:29px;max-width:29px;max-height:29px;border-radius:50%;}
+.rise-app .rise-day-header.is-today .rise-day-number {width:28px;height:28px;min-width:28px;min-height:28px;max-width:28px;max-height:28px;border-radius:50%;}
+.rise-app button.rise-mini-date.is-today {width:24px;height:24px;min-width:24px;min-height:24px;max-width:24px;max-height:24px;border-radius:50%;}
+.rise-app.rise-compact .rise-month-cell.is-today .rise-month-date {width:30px;height:30px;min-width:30px;min-height:30px;max-width:30px;max-height:30px;}
+.rise-app.rise-compact .rise-day-header.is-today .rise-day-number {width:30px;height:30px;min-width:30px;min-height:30px;max-width:30px;max-height:30px;}
+.rise-app textarea.rise-title-input {padding:6px 9px;line-height:1.4;}
+.rise-app .rise-editor-title.is-task .rise-editor-title-text {padding-top:0;}
+.rise-field>span,.rise-time-fields label>span {font-weight:650;color:var(--r-text);}
+.rise-app .rise-field :is(input,select,textarea),.rise-app .rise-time-fields input,.rise-app .rise-task-add-details :is(input,select) {background-color:var(--r-hover);border:0;border-radius:var(--r-radius-control);padding-right:8px;padding-left:8px;}
+.rise-app .rise-field select,.rise-app .rise-task-add-details select {padding-right:27px;}
+.rise-app .rise-field textarea {padding:8px;}
+.rise-app .rise-calendar-option input[type=checkbox] {color:var(--r-calendar-line);border-color:var(--r-calendar-line);background:transparent;accent-color:var(--r-calendar-line);}
+.rise-app .rise-calendar-option input[type=checkbox]:checked {background:var(--r-calendar-line);border-color:var(--r-calendar-line);}
+.rise-app .rise-calendar-option input[type=checkbox]:checked::after {border-color:#fff;}
+.rise-app .rise-tasks-filter input[type=checkbox] {color:#55565f;border-color:#55565f;background:transparent;}
+.rise-app .rise-tasks-filter input[type=checkbox]:checked {background:#55565f;border-color:#55565f;}
+.rise-app .rise-tasks-filter input[type=checkbox]:checked::after {border-color:#fff;}
+@media (hover:hover) and (pointer:fine) {
+  .rise-app .rise-calendar-grip,.rise-app .rise-task-drag-handle {opacity:0;transition:opacity .12s ease;}
+  .rise-app .rise-calendar-row:hover .rise-calendar-grip,.rise-app .rise-calendar-row:focus-within .rise-calendar-grip,.rise-app .rise-workspace-task:hover .rise-task-drag-handle,.rise-app .rise-workspace-task:focus-within .rise-task-drag-handle {opacity:1;}
+}
+.rise-quick-date {border:0;background:var(--r-hover);}
+.rise-note-editor textarea.rise-title-input:not([readonly]),.rise-app .rise-note-body {background:var(--r-hover);border:0;border-radius:var(--r-radius-control);padding-right:9px;padding-left:9px;}
+.rise-app .rise-event-title .rise-task-check {margin-top:1px;}
+
+/* 0.10.1 batch 5: optional secondary time-zone ruler. */
+.rise-timezone.has-second {display:grid;grid-template-columns:1fr 1fr;align-items:end;gap:2px;padding-bottom:12px;}
+.rise-timezone.has-second>span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rise-time-ruler.has-second {display:grid;grid-template-columns:1fr 1fr;}
+.rise-zone-times {position:relative;min-width:0;}
+.rise-zone-times .rise-hour {right:4px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rise-zone-secondary {border-left:1px solid var(--r-line);}
+.rise-zone-secondary .rise-hour {font-size:10px;color:var(--r-text);}
+.rise-zone-times {height:100%;}
+
+/* Next round Tasks batch: aligned sidebar rows, board search and purple task checks. */
+.rise-app .rise-tasks-sidebar .rise-task-nav {padding:6px 8px;}
+.rise-app .rise-tasks-sidebar .rise-task-create-list {margin-top:0;}
+.rise-app .rise-workspace-toolbar .rise-search-toggle {width:28px;min-width:28px;height:28px;padding:5px;color:var(--r-muted);}
+.rise-app .rise-workspace-toolbar .rise-toolbar-search {height:30px;margin-left:auto;}
+.rise-app button.rise-task-check {color:var(--r-purple);border-color:var(--r-purple);}
+.rise-app button.rise-task-check[aria-checked=true] {background:var(--r-purple);border-color:var(--r-purple);color:#fff;}
+.rise-app.rise-compact .rise-workspace-task .rise-task-check::before {border-color:var(--r-purple);}
+.rise-app.rise-compact .rise-workspace-task .rise-task-check[aria-checked=true]::before {background:var(--r-purple);}
+.rise-app .rise-tasks-filter input[type=checkbox] {color:var(--r-purple);border-color:var(--r-purple);background:transparent;accent-color:var(--r-purple);}
+.rise-app .rise-tasks-filter input[type=checkbox]:checked {background:var(--r-purple);border-color:var(--r-purple);}
+.rise-app .rise-tasks-filter input[type=checkbox]:checked::after {border-color:#fff;}
+.rise-app .rise-tasks-sidebar .rise-task-nav {justify-content:flex-start;text-align:left;}
+.rise-app .rise-tasks-sidebar .rise-task-nav {gap:6px;}
+
+/* Next round Notes batch: one-row card actions and image-free card excerpts. */
+.rise-note-card-actions {flex-wrap:nowrap;gap:2px;padding-right:4px;padding-left:4px;}
+.rise-app.rise-compact .rise-note-card-actions button {width:32px;min-width:32px;height:32px;padding:7px;}
+.rise-note-card-preview img,.rise-note-card-preview .image-embed {display:none;}
+
+/* Next round Calendar batch: fixed today discs, agenda checks and compact calendar rows. */
+.rise-app button:is(.rise-month-date,.rise-day-number) {background:transparent;box-shadow:none;}
+.rise-app button:is(.rise-month-date,.rise-day-number) .rise-date-num {display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:28px;min-height:28px;max-width:28px;max-height:28px;border-radius:50%;line-height:1;font-variant-numeric:tabular-nums;}
+.rise-app :is(.rise-month-cell,.rise-day-header).is-today button:is(.rise-month-date,.rise-day-number) {background:transparent;color:var(--r-text);}
+.rise-app :is(.rise-month-cell,.rise-day-header).is-today .rise-date-num {background:var(--r-purple);color:#fff;}
+.rise-app.rise-compact button:is(.rise-month-date,.rise-day-number) .rise-date-num {width:30px;height:30px;min-width:30px;min-height:30px;max-width:30px;max-height:30px;}
+.rise-app.rise-compact .rise-selected-day .rise-agenda-event .rise-event-title .rise-task-check {margin-top:2.5px;}
+.rise-app .rise-calendar-option {font-size:var(--r-type-body);padding:5px 6px;}
+
+/* Calendar fix round: center task checks with their row rather than context-specific margins. */
+.rise-app .rise-event-title {align-items:center;}
+.rise-app .rise-event-title .rise-task-check,.rise-app .rise-date-span .rise-task-check,.rise-app .rise-month-event .rise-task-check,.rise-app .rise-allday-spans .rise-event-title .rise-task-check,.rise-app.rise-compact .rise-selected-day .rise-agenda-event .rise-event-title .rise-task-check {margin-top:0;}
+
+/* Final alignment correction: keep checks on the first title line, even when narrow cards wrap. */
+.rise-app .rise-event-title {align-items:flex-start;}
+.rise-app .rise-event-title .rise-task-check,.rise-app .rise-date-span .rise-task-check,.rise-app .rise-month-event .rise-task-check,.rise-app .rise-allday-spans .rise-event-title .rise-task-check,.rise-app.rise-compact .rise-selected-day .rise-agenda-event .rise-event-title .rise-task-check {margin-top:calc((1.4em - 1em)/2);}
+.rise-app .rise-month-event .rise-event-title {align-items:flex-start;}
+.rise-app.rise-compact .rise-month-event .rise-task-check {margin-top:2px;}
+.rise-app .rise-event {justify-content:flex-start;}
+
+
+/* Alignment batch: explicit cross-platform control centring rules. */
+.rise-app .rise-schedule {display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:6px;line-height:1;}
+.rise-app .rise-schedule svg {display:block;width:15px;height:15px;margin:0;flex:none;transform:translateY(-0.5px);}
+.rise-app .rise-schedule span {display:inline-flex;align-items:center;justify-content:center;line-height:1;flex:none;}
+.rise-app .rise-field :is(input,select),.rise-app .rise-time-fields input {text-align:left;text-align-last:left;line-height:1.4;padding-top:0;padding-bottom:0;}
+.is-mobile .rise-app .rise-field input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]),.is-mobile .rise-app .rise-time-fields input[type=time] {-webkit-appearance:none;appearance:none;}
+.rise-app input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])::-webkit-datetime-edit {padding:0;margin:0;line-height:1.4;text-align:left;}
+.rise-app input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])::-webkit-date-and-time-value {padding:0;margin:0;text-align:left;}
+.rise-app textarea.rise-title-input {padding-top:calc((28px - 1.4em)/2);padding-bottom:calc((28px - 1.4em)/2);}
+.rise-app.rise-compact textarea.rise-title-input {padding-top:calc((36px - 1.4em)/2);padding-bottom:calc((36px - 1.4em)/2);}
+.rise-app .rise-editor-check-hit input.rise-editor-check::before {top:7px;}
+.rise-app.rise-compact .rise-editor-check-hit input.rise-editor-check::before {top:11px;}
+.rise-app .rise-editor-check-hit input.rise-editor-check::after {top:8.825px;}
+.rise-app.rise-compact .rise-editor-check-hit input.rise-editor-check::after {top:12.825px;}
+.rise-app .rise-field input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]),.rise-app .rise-time-fields input[type=time] {padding-left:8px;padding-right:8px;}
+.rise-app .rise-field input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]),.rise-app .rise-time-fields input[type=time] {padding-inline-start:8px;padding-inline-end:8px;padding-block-start:0;padding-block-end:0;}
+.is-mobile .rise-app .rise-field input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]),.is-mobile .rise-app .rise-time-fields input[type=time] {padding-inline-start:8px!important;padding-inline-end:8px!important;padding-block-start:0!important;padding-block-end:0!important;text-align:left!important;}
+
+/* Batch 2: row reordering, control motion and completed groups. */
+.rise-app .rise-calendar-row,.rise-app .rise-workspace-task {transition:transform .15s cubic-bezier(.2,.8,.2,1),opacity .15s,box-shadow .15s;}
+.rise-app .rise-calendar-row.rise-reorder-before {margin-top:var(--rise-drag-gap,32px);}
+.rise-app .rise-calendar-row.rise-reorder-after {margin-bottom:var(--rise-drag-gap,32px);}
+.rise-app .rise-workspace-task.is-drop-before {margin-top:var(--rise-drag-gap,32px);}
+.rise-app .rise-workspace-task.is-drop-after {margin-bottom:var(--rise-drag-gap,32px);}
+.rise-app .rise-calendar-row.is-reordering,.rise-app .rise-workspace-task.rise-is-dragging {opacity:.38;}
+.rise-calendar-reorder-ghost,.rise-touch-ghost {transform:translate(8px,8px) scale(1.025);box-shadow:0 14px 34px #211f3b38;}
+.rise-app .rise-task-completed {margin-top:8px;border-top:1px solid var(--r-line);}
+.rise-app .rise-task-completed summary {display:flex;align-items:center;gap:6px;min-height:32px;list-style:none;user-select:none;}
+.rise-app .rise-task-completed summary::-webkit-details-marker {display:none;}
+.rise-app .rise-task-completed summary::before {content:'▸';display:inline-flex;width:14px;justify-content:center;color:var(--r-muted);transition:transform .15s;}
+.rise-app .rise-task-completed[open] summary::before {transform:rotate(90deg);}
+.rise-app .rise-task-completed-body {animation:rise-completed-in .18s ease-out;}
+@keyframes rise-completed-in {from {opacity:0;transform:translateY(-4px);}to {opacity:1;transform:none;}}
+.rise-app,.rise-app .rise-main,.rise-app .rise-sidebar,.rise-app .rise-workspace-page,.rise-app .rise-inspector,.rise-app .rise-event,.rise-app .rise-workspace-task,.rise-app .rise-note-card {transition:none;}
+.rise-app button,.rise-app select,.rise-app input,.rise-app textarea {transition:background-color .15s,color .15s,border-color .15s,box-shadow .15s,opacity .15s,transform .15s;}
+.rise-app button:active {transform:scale(.97);}
+.menu {animation:rise-menu-in .15s cubic-bezier(.2,.8,.2,1);transform-origin:top right;}
+@keyframes rise-menu-in {from {opacity:0;transform:scale(.96) translateY(-3px);}to {opacity:1;transform:none;}}
+.rise-app .rise-task-add-details {display:flex;max-height:0;opacity:0;overflow:hidden;transform:scale(.98);transition:max-height .18s ease,opacity .15s ease,transform .15s ease;}
+.rise-app .rise-task-composer.is-composing .rise-task-add-details {max-height:72px;opacity:1;transform:none;}
+.rise-app .rise-note-editor,.rise-app .rise-note-card,.rise-app .rise-task-column-composer {animation:rise-panel-in .15s ease-out;}
+@keyframes rise-panel-in {from {opacity:0;transform:scale(.985) translateY(3px);}to {opacity:1;transform:none;}}
+@media (prefers-reduced-motion:reduce) {.menu,.rise-app .rise-note-editor,.rise-app .rise-note-card,.rise-app .rise-task-column-composer,.rise-app .rise-task-completed-body {animation:none!important;}}
+
+.rise-app .rise-calendar-row,.rise-app .rise-workspace-task {transition:margin-top .15s cubic-bezier(.2,.8,.2,1),margin-bottom .15s cubic-bezier(.2,.8,.2,1),opacity .15s,box-shadow .15s;}
+
+/* Batch 3: note covers, excerpts and tag chips. */
+.rise-app .rise-note-card-preview {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;position:relative;max-height:calc(1.45em * 6);}
+.rise-app .rise-note-card-preview::after {content:'';position:absolute;left:0;right:0;bottom:0;height:1.8em;background:linear-gradient(transparent,var(--r-panel));pointer-events:none;}
+.rise-app .rise-note-card-preview :is(img,.image-embed) {display:none!important;}
+.rise-app .rise-note-open-cover {display:block;width:100%;height:auto;max-height:240px;object-fit:cover;border-radius:var(--r-radius-control);margin-bottom:10px;}
+.rise-app .rise-note-tags {display:flex;gap:5px;align-items:center;flex-wrap:wrap;padding:0 10px 10px;}
+.rise-app .rise-note-tag-more {font-size:var(--r-type-caption);color:var(--r-muted);}
+.rise-app .rise-note-preview {cursor:text;}
+
+/* Instant global search */
+.rise-app .rise-search-results {overflow-y:auto;padding:8px 14px 24px;}
+.rise-app .rise-search-results-count {font-size:var(--r-type-caption);color:var(--r-muted);padding:3px 2px 10px;}
+.rise-app .rise-search-result-group {margin-bottom:16px;}
+.rise-app .rise-search-result-group h3 {margin:0 0 5px;font-size:var(--r-type-caption);font-weight:650;letter-spacing:.05em;text-transform:uppercase;color:var(--r-muted);}
+.rise-app .rise-search-result {display:block;width:100%;height:auto;min-height:0;text-align:left;border:0;background:transparent;color:var(--r-text);padding:8px;border-radius:var(--r-radius-control);cursor:pointer;white-space:normal;}
+.rise-app .rise-search-result:hover {background:var(--r-hover);}
+.rise-app .rise-search-result:active {background:var(--r-active);}
+.rise-app .rise-search-result-title {font-size:var(--r-type-body);font-weight:560;line-height:1.35;}
+.rise-app .rise-search-result-meta {font-size:var(--r-type-caption);color:var(--r-muted);margin-top:1px;}
+.rise-app .rise-search-result-excerpt {font-size:var(--r-type-caption);color:var(--r-muted);line-height:1.45;margin-top:3px;white-space:pre-wrap;}
+.rise-app .rise-search-result strong {color:var(--r-text);font-weight:700;}
+.rise-app .rise-search-results-more {font-size:var(--r-type-caption);color:var(--r-muted);padding:6px 2px;}
+
+/* Focus timer */
+.rise-focus-page {align-items:center;justify-content:center;overflow-y:auto;padding:18px 14px;}
+.rise-focus-card {width:min(100%,300px);border:1px solid var(--r-line);border-radius:8px;background:var(--r-bg);padding:22px 18px;text-align:center;box-shadow:var(--r-shadow);}
+.rise-focus-phase {font-size:var(--r-type-caption);font-weight:650;letter-spacing:.7px;text-transform:uppercase;color:var(--r-purple);}
+.rise-focus-time {font-size:52px;line-height:1.1;font-weight:650;letter-spacing:-1.8px;font-variant-numeric:tabular-nums;margin:10px 0 2px;color:var(--r-text);}
+.rise-focus-presets {display:flex;justify-content:center;gap:6px;margin:12px 0 8px;flex-wrap:wrap;}
+.rise-app .rise-focus-preset {height:28px;min-width:44px;padding:0 10px;border:1px solid var(--r-line);border-radius:var(--r-radius-control);background:var(--r-panel);color:var(--r-muted);font-size:var(--r-type-caption);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;line-height:1;}
+.rise-app .rise-focus-preset:hover {color:var(--r-text);background:var(--r-hover);}
+.rise-app .rise-focus-preset.is-active {border-color:var(--r-purple);background:var(--r-purple-bg);color:var(--r-purple);}
+.rise-focus-caption {font-size:var(--r-type-body);color:var(--r-muted);min-height:20px;}
+.rise-focus-actions {display:flex;justify-content:center;gap:8px;margin:18px 0 12px;flex-wrap:wrap;}
+.rise-app .rise-focus-actions button {height:34px;padding:0 14px;border-radius:4px;font-size:var(--r-type-button);}
+.rise-app .rise-focus-cancel {border:1px solid var(--r-line);background:var(--r-panel);color:var(--r-text);}
+.rise-focus-note {font-size:var(--r-type-caption);line-height:1.5;color:var(--r-muted);}
+.rise-compact .rise-focus-card {width:min(100%,330px);padding:24px 16px;}
+.rise-compact .rise-focus-time {font-size:60px;}
+
+.sunrise-native-fields .sunrise-icloud-connection button.sunrise-destructive {background:#b42335;border:1px solid #b42335;color:#fff;box-shadow:none;}
+.sunrise-native-fields .sunrise-icloud-connection button.sunrise-destructive:hover,
+.sunrise-native-fields .sunrise-icloud-connection button.sunrise-destructive:focus-visible {background:#981b2b;border-color:#981b2b;color:#fff;}
+@media (max-width:700px) {
+  .sunrise-native-fields :is(.sunrise-icloud-password,.sunrise-icloud-connection) {flex-wrap:wrap;}
+  .sunrise-native-fields :is(.sunrise-icloud-password,.sunrise-icloud-connection) .setting-item-info {flex:1 1 100%;}
+  .sunrise-native-fields :is(.sunrise-icloud-password,.sunrise-icloud-connection) .setting-item-control {flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-start;margin-inline-start:0;max-width:100%;}
+  .sunrise-native-fields .sunrise-icloud-password input {flex:1 1 120px;min-width:0;}
+  .sunrise-native-fields :is(.sunrise-icloud-password,.sunrise-icloud-connection) button {flex:0 0 auto;max-width:100%;white-space:normal;}
+}
+
+/* Left-align sidebar calendar rows; prevent 400px time clipping and footer button wrap. */
+.rise-app .rise-calendar-option {justify-content:flex-start;text-align:left;width:100%;box-sizing:border-box;}
+.rise-app .rise-calendar-option>span {flex:1 1 auto;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rise-app .rise-time-fields {gap:6px;}
+.rise-app .rise-time-arrow {flex:0 0 auto;font-size:12px;}
+.rise-app .rise-time-fields input[type=time] {box-sizing:border-box;padding-inline-start:6px;padding-inline-end:6px;font-variant-numeric:tabular-nums;}
+.rise-app.rise-compact .rise-time-fields input[type=time] {font-size:13px;padding-inline-start:6px;padding-inline-end:4px;}
+.rise-app .rise-editor-footer {gap:6px;}
+.rise-app .rise-editor-footer .rise-primary {flex:1 1 auto;min-width:108px;padding:0 12px;}
+.rise-app .rise-editor-footer .rise-text-button {flex:0 0 auto;white-space:nowrap;padding:0 8px;}
+.rise-app .rise-editor-secondary {flex:0 0 100%;}
+.rise-app.rise-compact .rise-editor-footer {padding:7px 12px max(7px,env(safe-area-inset-bottom));}
+
+/* Tasks fullscreen sidebar grouping/reorder + Trello-style list & card drag. */
+.rise-tasks-sidebar .rise-task-list-row {border-top:2px solid transparent;border-bottom:2px solid transparent;transition:margin-top .15s cubic-bezier(.2,.8,.2,1),margin-bottom .15s cubic-bezier(.2,.8,.2,1),opacity .15s;}
+.rise-tasks-sidebar .rise-task-list-row.rise-reorder-before {border-top-color:var(--r-purple);margin-top:4px;}
+.rise-tasks-sidebar .rise-task-list-row.rise-reorder-after {border-bottom-color:var(--r-purple);margin-bottom:4px;}
+.rise-tasks-sidebar .rise-task-list-row.is-reordering {opacity:.38;}
+.rise-tasks-sidebar .rise-task-list-toggle {display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;box-sizing:border-box;text-align:left;cursor:pointer;}
+.rise-tasks-sidebar .rise-task-list-toggle>span {flex:1 1 auto;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.rise-task-column {padding:0 0 10px;box-sizing:border-box;}
+.rise-task-column-body {display:flex;flex-direction:column;gap:6px;padding:4px 8px 6px;box-sizing:border-box;}
+.rise-task-column .rise-workspace-task {border:1px solid var(--r-line);border-radius:var(--r-radius-control);background:var(--r-bg);padding:9px 8px;box-sizing:border-box;}
+.rise-task-column-head {cursor:grab;user-select:none;}
+.rise-task-column-head:active {cursor:grabbing;}
+.rise-trello-column-ghost {position:fixed!important;z-index:80;pointer-events:none!important;margin:0!important;box-sizing:border-box;background:var(--r-panel,#fff);border:1.5px solid rgba(33,31,59,.26);border-radius:10px;box-shadow:0 20px 44px rgba(15,15,25,.24),0 4px 12px rgba(15,15,25,.12);opacity:.98;will-change:transform;}
+.rise-task-column.is-trello-placeholder {background:rgba(33,31,59,.07);border:1.5px dashed rgba(33,31,59,.28);border-radius:10px;}
+.rise-task-column.is-trello-placeholder>* {opacity:0;pointer-events:none;}
+.rise-trello-card-ghost {position:fixed!important;z-index:85;pointer-events:none!important;margin:0!important;box-sizing:border-box;background:var(--r-bg,#fff)!important;border:1.5px solid rgba(33,31,59,.28)!important;border-radius:8px!important;box-shadow:0 16px 34px rgba(15,15,25,.24),0 4px 10px rgba(15,15,25,.12)!important;opacity:.99;will-change:transform;}
+.rise-trello-card-placeholder {border-radius:8px;background:rgba(33,31,59,.08);border:1.5px dashed rgba(33,31,59,.30);margin:2px 0;flex-shrink:0;box-sizing:border-box;}
+.rise-workspace-task.is-trello-origin,.rise-calendar-row.is-trello-origin,.rise-task-list-row.is-trello-origin {display:none!important;}
+.rise-calendar-reorder-ghost {position:fixed!important;z-index:85;pointer-events:none!important;margin:0!important;box-sizing:border-box;display:flex;align-items:center;padding:0 8px!important;background:var(--r-bg,#fff)!important;border:1.5px solid rgba(33,31,59,.28)!important;border-radius:8px!important;box-shadow:0 14px 32px rgba(15,15,25,.22),0 3px 8px rgba(15,15,25,.12)!important;opacity:.99;will-change:transform;}
+.rise-calendar-reorder-placeholder {border-radius:6px;margin:1px 0;}
+.rise-task-column.is-drop-target {outline:1.5px solid rgba(33,31,59,.30);outline-offset:-1.5px;background:var(--r-hover,rgba(33,31,59,.05));}
+.rise-task-column.is-drop-target .rise-task-column-head {background:transparent;}
+.rise-theme-dark .rise-trello-column-ghost,.rise-theme-dark .rise-trello-card-ghost,.rise-theme-dark .rise-calendar-reorder-ghost {border-color:rgba(255,255,255,.30)!important;box-shadow:0 18px 40px rgba(0,0,0,.55),0 4px 12px rgba(0,0,0,.35)!important;}
+.rise-theme-dark .rise-task-column.is-trello-placeholder,.rise-theme-dark .rise-trello-card-placeholder {background:rgba(255,255,255,.09);border-color:rgba(255,255,255,.32);}
+.rise-theme-dark .rise-task-column.is-drop-target {outline-color:rgba(255,255,255,.32);background:rgba(255,255,255,.06);}

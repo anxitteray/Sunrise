@@ -1,0 +1,177 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, mapAppleColorToSunrise, maskAppleId, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, xmlTagValues } from '../src/icloud-core';
+
+test('Apple calendar-color parses from CalDAV PROPFIND and maps to nearest Sunrise palette color',()=>{
+ const xml=`<?xml version="1.0" encoding="UTF-8"?>
+<multistatus xmlns="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav" xmlns:A="http://apple.com/ns/ical/">
+  <response>
+    <href>/123/calendars/home/</href>
+    <propstat><prop><resourcetype><collection/><C:calendar/></resourcetype><displayname>Home</displayname><A:calendar-color>#FF2968FF</A:calendar-color></prop><status>HTTP/1.1 200 OK</status></propstat>
+  </response>
+</multistatus>`;
+ const list=parseCalendarList(xml,'https://p42-caldav.icloud.com/123/calendars/');
+ assert.equal(list[0].color,'#FF2968FF');
+ assert.equal(mapAppleColorToSunrise('#EE000EFF'),'notion-red');
+ assert.equal(mapAppleColorToSunrise('#2EA043'),'notion-green');
+ assert.equal(mapAppleColorToSunrise('#7463E6FF'),'purple');
+ assert.equal(mapAppleColorToSunrise(undefined),'notion-blue');
+});
+
+test('iCloud target matches strictly by permanent icloudHref or exact enabled name and never falls back to another calendar',()=>{
+ const calendars=[{href:'https://x/focus/',name:'Focus'},{href:'https://x/work/',name:'Work Renamed'}];
+ assert.equal(targetICloudCalendar({calendar:'work'} as never,'Old Local Name',calendars,['https://x/focus/','https://x/work/'],'https://x/work/')?.href,'https://x/work/');
+ assert.equal(targetICloudCalendar({calendar:'work'} as never,'Work Renamed',calendars,['https://x/focus/','https://x/work/'])?.href,'https://x/work/');
+ // Local-only calendar with no matching icloudHref or name must NOT fall back to Focus (enabled[0])
+ assert.equal(targetICloudCalendar({calendar:'other'} as never,'Other',calendars,['https://x/focus/','https://x/work/']),undefined);
+ // Disabled icloudHref must NOT fall back to Focus either
+ assert.equal(targetICloudCalendar({calendar:'work'} as never,'Work Renamed',calendars,['https://x/focus/'],'https://x/work/'),undefined);
+});
+test('undated or archived items stay local',()=>{
+ assert.equal(shouldStayLocal({date:'',archived:false} as never),true);
+ assert.equal(shouldStayLocal({date:'2026-12-07',archived:true} as never),true);
+ assert.equal(shouldStayLocal({date:'2026-12-07',archived:false} as never),false);
+});
+
+test('Apple IDs are half-masked after saving',()=>{
+ assert.equal(maskAppleId('alice@example.com'),'a***@example.com');
+ assert.equal(maskAppleId(''),'');
+});
+test('iCloud hash compares editable event content',()=>{
+ const base={title:'A',date:'2026-12-07',start:'09:00',end:'10:00',allDay:false,location:'',notes:'',recurrence:undefined} as never;
+ assert.equal(iCloudEventHash(base),iCloudEventHash({...base as object,id:'different'} as never));
+ assert.notEqual(iCloudEventHash(base),iCloudEventHash({...base as object,title:'B'} as never));
+});
+test('CalDAV XML parser extracts principal and calendar-home-set across namespaces, multiline XML, and empty 404 propstats',()=>{
+ const principalXml=`\uFEFF<?xml version='1.0' encoding='UTF-8'?>
+<multistatus xmlns='DAV:'>
+  <response>
+    <href>/</href>
+    <propstat>
+      <prop><current-user-principal/></prop>
+      <status>HTTP/1.1 404 Not Found</status>
+    </propstat>
+    <propstat>
+      <prop>
+        <current-user-principal>
+          <href>/123456789/principal/</href>
+        </current-user-principal>
+      </prop>
+      <status>HTTP/1.1 200 OK</status>
+    </propstat>
+  </response>
+</multistatus>`;
+ assert.equal(parseHrefInside(principalXml,'current-user-principal'),'/123456789/principal/');
+
+ const homeXml=`<?xml version="1.0" encoding="UTF-8"?>
+<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav">
+  <D:response>
+    <D:href>/123456789/principal/</D:href>
+    <D:propstat>
+      <D:prop>
+        <C:calendar-home-set>
+          <D:href>https://p42-caldav.icloud.com:443/123456789/calendars/</D:href>
+        </C:calendar-home-set>
+      </D:prop>
+      <D:status>HTTP/1.1 200 OK</D:status>
+    </D:propstat>
+  </D:response>
+</D:multistatus>`;
+ assert.equal(parseHrefInside(homeXml,'calendar-home-set'),'https://p42-caldav.icloud.com:443/123456789/calendars/');
+
+ const missingPrincipalXml=`<?xml version='1.0'?><multistatus xmlns='DAV:'><response><href>/</href></response></multistatus>`;
+ assert.equal(parseHrefInside(missingPrincipalXml,'current-user-principal'),'');
+});
+test('CalDAV calendar list parser extracts real calendars, decodes entities/CJK, and skips non-calendar collections',()=>{
+ const homeUrl='https://p42-caldav.icloud.com:443/123456789/calendars/';
+ const listXml=`<?xml version='1.0' encoding='UTF-8'?>
+<multistatus xmlns='DAV:' xmlns:C='urn:ietf:params:xml:ns:caldav'>
+  <response>
+    <href>/123456789/calendars/</href>
+    <propstat><prop><resourcetype><collection/></resourcetype></prop></propstat>
+  </response>
+  <response>
+    <href>/123456789/calendars/inbox/</href>
+    <propstat><prop><resourcetype><collection/><C:schedule-inbox/></resourcetype><displayname>Inbox</displayname></prop></propstat>
+  </response>
+  <response>
+    <href>/123456789/calendars/home/</href>
+    <propstat><prop><resourcetype><collection/><C:calendar/></resourcetype><displayname>日曆 &amp; Work</displayname></prop></propstat>
+  </response>
+  <response>
+    <href>/123456789/calendars/space/</href>
+    <propstat><prop><resourcetype><collection/><calendar xmlns='urn:ietf:params:xml:ns:caldav'/></resourcetype><displayname><![CDATA[Space]]></displayname></prop></propstat>
+  </response>
+</multistatus>`;
+ const calendars=parseCalendarList(listXml,homeUrl);
+ assert.deepEqual(calendars,[
+  {href:'https://p42-caldav.icloud.com/123456789/calendars/home/',name:'日曆 & Work'},
+  {href:'https://p42-caldav.icloud.com/123456789/calendars/space/',name:'Space'}
+ ]);
+});
+test('CalDAV REPORT response parser extracts href, etag and calendar-data',()=>{
+ const reportXml=`<?xml version="1.0" encoding="utf-8"?>
+<d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav">
+  <d:response>
+    <d:href>/123/calendars/home/abc.ics</d:href>
+    <d:propstat>
+      <d:prop>
+        <d:getetag>&quot;etag-1&quot;</d:getetag>
+        <c:calendar-data>BEGIN:VCALENDAR
+SUMMARY:Hello
+END:VCALENDAR</c:calendar-data>
+      </d:prop>
+    </d:propstat>
+  </d:response>
+</d:multistatus>`;
+ const rows=parseCalendarResponses(reportXml);
+ assert.equal(rows.length,1);
+ assert.equal(rows[0].href,'/123/calendars/home/abc.ics');
+ assert.equal(rows[0].etag,'"etag-1"');
+ assert.ok(rows[0].data.includes('SUMMARY:Hello'));
+ assert.deepEqual(xmlTagValues('<d:href>/a/b/</d:href>','href'),['/a/b/']);
+});
+test('parentCalendarHome resolves parent calendars collection from a calendar href',()=>{
+ assert.equal(parentCalendarHome('https://p42-caldav.icloud.com/123/calendars/home/'),'https://p42-caldav.icloud.com/123/calendars/');
+ assert.equal(parentCalendarHome('https://p42-caldav.icloud.com/123/calendars/home'),'https://p42-caldav.icloud.com/123/calendars/');
+});
+test('iCloudCalendarKey matches same calendar across Apple shard hosts, :443 port, and trailing slash',()=>{
+ const a='https://p42-caldav.icloud.com:443/123456/calendars/5F3A-1234/';
+ const b='https://p105-caldav.icloud.com/123456/calendars/5f3a-1234';
+ assert.equal(iCloudCalendarKey(a),'/123456/calendars/5f3a-1234');
+ assert.equal(iCloudCalendarKey(a),iCloudCalendarKey(b));
+ const calendars=[{href:b,name:'Apple Agenda'}];
+ assert.equal(targetICloudCalendar({calendar:'apple-agenda'} as never,'Apple Agenda',calendars,[a],a)?.href,b);
+});
+test('resolveICloudUrl rebases stored event and calendar URLs onto current Apple server origin',()=>{
+ const oldEvent='https://p42-caldav.icloud.com:443/123456/calendars/5F3A-1234/evt-1.ics';
+ const liveCal='https://p105-caldav.icloud.com/123456/calendars/5F3A-1234/';
+ assert.equal(resolveICloudUrl(oldEvent,liveCal),'https://p105-caldav.icloud.com/123456/calendars/5F3A-1234/evt-1.ics');
+ assert.equal(resolveICloudUrl('/123456/calendars/5F3A-1234/evt-1.ics',liveCal),'https://p105-caldav.icloud.com/123456/calendars/5F3A-1234/evt-1.ics');
+ assert.equal(resolveICloudUrl(oldEvent,undefined),oldEvent);
+});
+test('untoggling an iCloud calendar with existing events keeps icloudHref and hides it from sidebar/view without turning it Local',()=>{
+ const appleAgenda={id:'apple-agenda',name:'Apple Agenda',folder:'Apple Agenda',color:'notion-red',icloudHref:'https://p42-caldav.icloud.com:443/123/calendars/5F3A/'};
+ const localPersonal={id:'personal',name:'Personal',folder:'Personal',color:'blue'};
+ // Enabled (even on a different shard host): visible under iCloud
+ assert.equal(isICloudCalendarHidden(appleAgenda.icloudHref,['https://p105-caldav.icloud.com/123/calendars/5f3a/']),false);
+ // Untoggled: icloudHref remains intact (still iCloud, NOT Local), and view hides it
+ assert.equal(Boolean(appleAgenda.icloudHref),true);
+ assert.equal(isICloudCalendarHidden(appleAgenda.icloudHref,[]),true);
+ // Local calendars without icloudHref are never hidden by iCloud toggles
+ assert.equal(isICloudCalendarHidden(undefined,[]),false);
+ assert.equal(isICloudCalendarHidden((localPersonal as {icloudHref?:string}).icloudHref,[]),false);
+});
+test('resolveFocusICloudCalendar preselects Apple Focus when present, matches chosen ID across shards, and never silently falls back',()=>{
+ const agenda={href:'https://p105-caldav.icloud.com/123/calendars/5f3a/',name:'Apple Agenda'};
+ const work={href:'https://p105-caldav.icloud.com/123/calendars/work-9/',name:'Work'};
+ const focus={href:'https://p105-caldav.icloud.com/123/calendars/focus-1/',name:'Focus'};
+ // Preselects Apple Focus when focusCalendarHref is unset (undefined)
+ assert.equal(resolveFocusICloudCalendar([agenda,focus],undefined)?.href,focus.href);
+ // Never silently falls back to Apple Agenda / Work when no Apple Focus exists and none is picked
+ assert.equal(resolveFocusICloudCalendar([agenda,work],undefined),undefined);
+ // Explicitly chosen calendar matches strictly by permanent path ID across Apple shard hosts / :443
+ assert.equal(resolveFocusICloudCalendar([agenda,work],'https://p42-caldav.icloud.com:443/123/calendars/5F3A')?.href,agenda.href);
+ // Explicitly set to '' ("None (local only)") disables iCloud push even when Apple Focus exists
+ assert.equal(resolveFocusICloudCalendar([agenda,focus],''),undefined);
+});

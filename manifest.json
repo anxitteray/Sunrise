@@ -1,0 +1,10 @@
+{
+  "id": "sunrise",
+  "name": "Sunrise",
+  "version": "0.10.28",
+  "minAppVersion": "1.6.6",
+  "description": "A local Markdown calendar, Tasks and Notes. Compact tools, hashtag search, task sharing and external-agent reminder metadata. No account or cloud required.",
+  "author": "lee",
+  "fundingUrl": "https://buy.stripe.com/6oU6oJfbydTheSP6ywdby00",
+  "isDesktopOnly": false
+}

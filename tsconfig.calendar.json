@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/calendar-plugin.ts", "src/assets.d.ts"],
+  "exclude": ["src/main.ts", "src/workspace", "tests"]
+}

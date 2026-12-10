@@ -1,0 +1,22 @@
+{
+  "name": "sunrise-obsidian",
+  "version": "0.10.28",
+  "private": true,
+  "description": "A local-first, Rise-inspired calendar for Obsidian",
+  "scripts": {
+    "build": "tsc --noEmit && node esbuild.config.mjs",
+    "build:calendar": "tsc --project tsconfig.calendar.json && node esbuild.config.mjs --calendar-only",
+    "test": "tsx --test tests/*.test.ts",
+    "dev": "node esbuild.config.mjs --watch"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "esbuild": "0.25.12",
+    "obsidian": "1.14.4",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3"
+  },
+  "dependencies": {
+    "ical.js": "2.2.1"
+  }
+}

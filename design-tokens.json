@@ -1,0 +1,180 @@
+{
+  "$description": "Rise research transcription plus this plugin's reconstruction. This is NOT an official Rise token export. Original observations and implementation choices are separated below.",
+  "reference": {
+    "$description": "Transcribed from the supplied rise-calendar-design-reference.md. Measurements are from archived screenshots/site research, not original source code.",
+    "color": {
+      "primary": {
+        "$type": "color",
+        "$value": "#7161EC"
+      },
+      "onPrimary": {
+        "$type": "color",
+        "$value": "#FFFFFF"
+      },
+      "surface": {
+        "$type": "color",
+        "$value": "#FFFFFF"
+      },
+      "surfaceContainer": {
+        "$type": "color",
+        "$value": "#F1F2F8"
+      },
+      "onSurface": {
+        "$type": "color",
+        "$value": "#4B5554"
+      },
+      "outline": {
+        "$type": "color",
+        "$value": "#D6D9E4"
+      },
+      "neutral300": {
+        "$type": "color",
+        "$value": "#A7A9B1"
+      },
+      "darkSurfaceApprox": {
+        "$type": "color",
+        "$value": "#1E1E1E",
+        "$description": "Approximate screenshot observation; alternate #18181B."
+      },
+      "currentTimeApprox": {
+        "$type": "color",
+        "$value": "#EC2B63",
+        "$description": "Approximate screenshot observation."
+      }
+    },
+    "fontFamily": {
+      "$type": "fontFamily",
+      "$value": [
+        "Inter",
+        "sans-serif"
+      ]
+    },
+    "eventRadiusApprox": {
+      "$type": "dimension",
+      "$value": {
+        "value": 6,
+        "unit": "px"
+      }
+    },
+    "eventLeftBorderApprox": {
+      "$type": "dimension",
+      "$value": {
+        "value": 3,
+        "unit": "px"
+      }
+    }
+  },
+  "implementation": {
+    "$description": "Exact values in styles.css for this independently reconstructed plugin, not asserted to be original Rise tokens. Unmodified Inter 4.1 variable normal/italic fonts are bundled offline (OFL-1.1); uncovered glyphs use system fallbacks.",
+    "light": {
+      "canvas": "#f7f7fc",
+      "sidebar": "#f7f7fc",
+      "panel": "#ffffff",
+      "text": "#373649",
+      "muted": "#89899f",
+      "grid": "#ededf2",
+      "hover": "#f1f2f8",
+      "weekend": "#f0f0f5",
+      "blue": {
+        "fill": "#a5e3fa",
+        "text": "#165e87",
+        "border": "#00a2ec"
+      },
+      "purple": {
+        "fill": "#e6e2fd",
+        "text": "#5d49a5",
+        "border": "#7161ec"
+      },
+      "green": {
+        "fill": "#b8ead6",
+        "text": "#286754",
+        "border": "#10b981"
+      },
+      "salmon": {
+        "fill": "#ffc9b8",
+        "text": "#873d30",
+        "border": "#f06449"
+      }
+    },
+    "dark": {
+      "canvas": "#1c1c1d",
+      "sidebar": "#1c1c1d",
+      "panel": "#262629",
+      "text": "#dfdee9",
+      "muted": "#8f8e9f",
+      "grid": "#2a2a2c",
+      "hover": "#303039",
+      "weekend": "#1f1f1f",
+      "blue": {
+        "fill": "#003f54",
+        "text": "#a4dcf4",
+        "border": "#00a2ec"
+      },
+      "purple": {
+        "fill": "#2e2668",
+        "text": "#d5c8ff",
+        "border": "#7161ec"
+      },
+      "green": {
+        "fill": "#104b38",
+        "text": "#a4dec7",
+        "border": "#10b981"
+      },
+      "salmon": {
+        "fill": "#632918",
+        "text": "#ffd4c8",
+        "border": "#f06449"
+      }
+    },
+    "accent": "#7161ec",
+    "currentTime": "#ff1c68",
+    "sidebarWidthPx": 220,
+    "inspectorWidthPx": 320,
+    "hourHeightPx": 64,
+    "timeGutterPx": 58,
+    "eventRadiusPx": 6,
+    "eventBorderPx": 3,
+    "fontStack": [
+      "Sunrise Inter",
+      "Inter",
+      "-apple-system",
+      "BlinkMacSystemFont",
+      "Segoe UI",
+      "sans-serif"
+    ],
+    "toolbarHeightPx": 44,
+    "dayHeaderHeightPx": 38
+  },
+  "sources": [
+    "https://www.saasframe.io/saas/rise",
+    "https://www.saasframe.io/examples/rise-calendar",
+    "https://www.saasframe.io/examples/rise-dark-mode-calendar",
+    "https://www.risecalendar.com/blog/sunsetting-rise",
+    "https://www.risecalendar.com/blog/announcing-rise-2.0",
+    "https://www.youtube.com/watch?v=iBLrKPxXAas"
+  ],
+  "uiRules": {
+    "source": "UI-RULES.md; approved Sunrise roles, not an original Rise token export",
+    "type": {
+      "caption": 11,
+      "body": 12,
+      "button": 13,
+      "subheading": 16,
+      "heading": 22
+    },
+    "radius": {
+      "dense": 4,
+      "control": 6,
+      "overlay": 12
+    },
+    "calendarTitles": "clip, never ellipsis",
+    "tooltips": {
+      "desktopIdleMs": 600,
+      "iconsOnly": true
+    },
+    "toolbars": {
+      "tasksPermanentRows": 2,
+      "notesPermanentRows": 1
+    }
+  }
+}
