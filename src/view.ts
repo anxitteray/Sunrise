@@ -16,7 +16,7 @@ import { droppedNotePath } from './note-drop';
 import { calendarVisible, calendarOrder, reorderCalendars, dateSpans, dateBandEvent, DateSpan } from './calendar-layout';
 import { SearchResult, mergeRanges } from './search-core';
 import { isICloudCalendarHidden } from './icloud';
-import { CalendarEvent, CalendarId, CALENDARS, addDays, dateKey, localDate, weekStart, shiftMonths, monthDays, taskTitle, toggleTitle, minutes, timeString, readableLayout, eventError, mergeEventChanges, eventChanged, timedMove, eventEndDate, occursOn, occurrenceInstances, daySegment, moveToDate, validDate } from './model';
+import { CalendarEvent, CalendarId, CALENDARS, addDays, dateKey, localDate, weekStart, shiftMonths, monthDays, taskTitle, isTaskDone, toggleEventTask, minutes, timeString, readableLayout, eventError, mergeEventChanges, eventChanged, timedMove, eventEndDate, occursOn, occurrenceInstances, daySegment, moveToDate, validDate } from './model';
 
 export const VIEW_TYPE='sunrise-calendar-view';
 const HOUR_HEIGHT=64;
@@ -551,7 +551,7 @@ export class CalendarView extends ItemView {
     for(const event of items){const row=section.createDiv({cls:'rise-agenda-row'});row.createSpan({cls:'rise-agenda-time',text:event.allDay?'All-day':event.date===dateKey(day)?event.start:'00:00'});const card=this.renderEvent(row,event);card.addClass('rise-agenda-event');}
   }
   private renderStatus(parent:HTMLElement,count:CalendarEvent[],hint:string):void {
-    const tasks=count.filter(e=>taskTitle(e.title).task);const status=parent.createDiv({cls:'rise-status'});status.createSpan({text:`${count.length} planned · ${tasks.filter(e=>taskTitle(e.title).done).length}/${tasks.length} tasks complete`});status.createSpan({text:this.query?'Filtered results':hint});
+    const tasks=count.filter(e=>taskTitle(e.title).task);const status=parent.createDiv({cls:'rise-status'});status.createSpan({text:`${count.length} planned · ${tasks.filter(e=>isTaskDone(e)).length}/${tasks.length} tasks complete`});status.createSpan({text:this.query?'Filtered results':hint});
     if(this.plugin.store.issues.length)button(status,`${this.plugin.store.issues.length} invalid notes`,()=>new Notice(`Fix the YAML, date or time in:\n${this.plugin.store.issues.join('\n')}`,12000),'rise-invalid-notes');
   }
   private dateDropTarget(el:HTMLElement,day:Date):void {
@@ -638,8 +638,8 @@ export class CalendarView extends ItemView {
     return event.date+(event.allDay?'':' '+event.start)+' → '+eventEndDate(event)+(event.allDay?'':' '+event.end);
   }
   private renderEvent(parent:HTMLElement,event:CalendarEvent):HTMLElement {
-    const task=taskTitle(event.title);const cal=task.task?{color:'purple',name:'Tasks'}:this.calendars.find(c=>c.id===event.calendar)||CALENDARS[0];
-    const el=parent.createDiv({cls:`rise-event rise-${cal.color}${task.task?' is-task':''}${task.done?' is-done':''}`,attr:{tabindex:'0',role:'button','aria-label':`${task.label}, ${event.allDay?'all day':event.start+' to '+event.end}${task.task?', task':''}`,'data-event-id':event.id}});
+    const task=taskTitle(event.title),done=isTaskDone(event);const cal=task.task?{color:'purple',name:'Tasks'}:this.calendars.find(c=>c.id===event.calendar)||CALENDARS[0];
+    const el=parent.createDiv({cls:`rise-event rise-${cal.color}${task.task?' is-task':''}${done?' is-done':''}`,attr:{tabindex:'0',role:'button','aria-label':`${task.label}, ${event.allDay?'all day':event.start+' to '+event.end}${task.task?', task':''}`,'data-event-id':event.id}});
     el.title=`${task.label} · ${this.scheduleLabel(event)}`;el.setAttribute('aria-label',`${task.label}, ${this.scheduleLabel(event)}${task.task?', task':''}`);
     if(this.editor&&(event.path?event.path===this.editor.path:event.id===this.editor.id))el.addClass('is-selected');
     if(isEventDraggable(event))this.touchMove(el,event);
@@ -647,7 +647,7 @@ export class CalendarView extends ItemView {
     el.addEventListener('dragend',()=>{this.root.querySelectorAll('.rise-drag-over').forEach(node=>node.removeClass('rise-drag-over'));});
     el.addEventListener('click',e=>{e.stopPropagation();this.openEditor(event);});el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();this.openEditor(event);}});
     const title=el.createDiv({cls:'rise-event-title'});
-    if(task.task) {const checkbox=button(title,`${task.done?'Mark incomplete':'Complete'}: ${task.label}`,()=>{if(event.readOnly)new Notice('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');else void this.persist({...event,title:toggleTitle(event.title)});},'rise-task-check');checkbox.empty();setIcon(checkbox,'check');checkbox.setAttribute('role','checkbox');checkbox.setAttribute('aria-label',`${task.done?'Mark incomplete':'Complete'}: ${task.label}`);checkbox.setAttribute('aria-checked',String(task.done));checkbox.addEventListener('keydown',e=>e.stopPropagation());checkbox.addEventListener('click',e=>e.stopPropagation());}
+    if(task.task) {const checkbox=button(title,`${done?'Mark incomplete':'Complete'}: ${task.label}`,()=>{if(event.readOnly)new Notice('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');else void this.persist(toggleEventTask(event));},'rise-task-check');checkbox.empty();setIcon(checkbox,'check');checkbox.setAttribute('role','checkbox');checkbox.setAttribute('aria-label',`${done?'Mark incomplete':'Complete'}: ${task.label}`);checkbox.setAttribute('aria-checked',String(done));checkbox.addEventListener('keydown',e=>e.stopPropagation());checkbox.addEventListener('click',e=>e.stopPropagation());}
 
     title.createSpan({text:task.label});
     if(event.remind){const marker=title.createSpan({cls:'rise-reminder-marker',attr:{'aria-label':'Reminder marker enabled'}});setIcon(marker,'bell');}
@@ -697,9 +697,9 @@ export class CalendarView extends ItemView {
   private async persist(event:CalendarEvent):Promise<boolean> {
     if(this.pending)return false;this.pending=true;
     const previous=this.events.find(item=>item.id===event.id),elements=this.eventElements(event.id),rects=elements.map(element=>element.getBoundingClientRect());
-    const check=!!previous&&taskTitle(previous.title).task&&taskTitle(event.title).task&&taskTitle(previous.title).done!==taskTitle(event.title).done;
+    const check=!!previous&&taskTitle(previous.title).task&&taskTitle(event.title).task&&isTaskDone(previous)!==isTaskDone(event);
     const moved=!!previous&&['date','endDate','start','end','allDay'].some(key=>previous[key as keyof CalendarEvent]!==event[key as keyof CalendarEvent]);
-    if(check)for(const element of elements){element.toggleClass('is-done',taskTitle(event.title).done);element.querySelector('.rise-task-check')?.setAttribute('aria-checked',String(taskTitle(event.title).done));this.motion.check(element);}
+    if(check)for(const element of elements){element.toggleClass('is-done',isTaskDone(event));element.querySelector('.rise-task-check')?.setAttribute('aria-checked',String(isTaskDone(event)));this.motion.check(element);}
     const departing=check?elements.filter(element=>element.hasClass('rise-workspace-task')).map(element=>this.motion.capture(element)):[];
     try{await this.plugin.store.save(event);await this.reload();const after=this.eventElements(event.id);
       if(check){after.forEach(element=>this.motion.check(element));if(!after.some(element=>element.hasClass('rise-workspace-task')))for(const snapshot of departing)if(snapshot)this.motion.taskExit(snapshot);}
@@ -712,12 +712,12 @@ export class CalendarView extends ItemView {
     const top=panel.createDiv({cls:'rise-inspector-top'});top.createSpan({text:editingTask?'Your task':event.path?'Your schedule':'New on your calendar'});if(editingTask)button(top,'Share task',()=>void shareTask(this.app,event),'rise-icon','share');button(top,'Close editor',()=>this.closeEditor(),'rise-icon','x');
     const form=panel.createEl('form',{cls:'rise-editor-form'});
     if(this.editorConflict){const warning=form.createDiv({cls:'rise-editor-conflict',attr:{role:'alert'}});warning.createEl('p',{text:this.editorConflict});const latest=this.events.find(e=>e.path===event.path);if(latest)button(warning,'Reload note (discard draft)',()=>{this.editor={...latest};this.editorConflict='';this.render();},'rise-text-button');}
-    const initialTask=taskTitle(event.title);let taskMode=initialTask.task,taskDone=initialTask.done,updateTypeFields=()=>{},saveButton:HTMLButtonElement|undefined;
+    const initialTask=taskTitle(event.title);let taskMode=initialTask.task,taskDone=isTaskDone(event),updateTypeFields=()=>{},saveButton:HTMLButtonElement|undefined;
     const titleRow=form.createDiv({cls:'rise-editor-title'});const checkHit=titleRow.createEl('label',{cls:'rise-editor-check-hit'});const checkbox=checkHit.createEl('input',{cls:'rise-editor-check',attr:{type:'checkbox','aria-label':'Task completed'}});const titleHost=titleRow.createDiv({cls:'rise-editor-title-text'});const title=titleHost.createEl('textarea',{cls:'rise-title-input',attr:{placeholder:'Add a title…','aria-label':'Event title',required:true,autocomplete:'off',rows:'1'}});title.value=initialTask.label;
     const growTitle=()=>{const min=this.compact?36:28;if(growNativeTextarea(title,min))return;title.style.height='auto';title.style.height=Math.max(min,title.scrollHeight)+'px';};
     let titleWidth=0;const titleResize=new ResizeObserver(()=>{const width=titleRow.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}});titleResize.observe(titleRow);this.filterCleanups.push(()=>titleResize.disconnect());
     const hint=form.createDiv({cls:'rise-title-hint'});
-    const updateTitle=()=>{const parsed=taskTitle(title.value.trimStart());if(parsed.task){taskMode=true;taskDone=parsed.done;title.value=parsed.label;}event.title=taskMode?`[${taskDone?'x':' '}] ${title.value}`:title.value;title.setAttribute('aria-label',taskMode?'Task title':'Event title');if(saveButton)saveButton.textContent=taskMode?'Save task':'Save event';titleRow.toggleClass('is-task',taskMode);checkHit.hidden=!taskMode;checkbox.hidden=!taskMode;checkbox.checked=taskDone;hint.textContent=taskMode?'A task in your list. A date is optional.':'Tip: type [ ] then a space to add a checkbox.';updateTypeFields();};
+    const updateTitle=()=>{const parsed=taskTitle(title.value.trimStart());if(parsed.task){taskMode=true;taskDone=parsed.done;title.value=parsed.label;}const isCalTask=!!(event.date||event.icsUid);if(taskMode&&isCalTask){event.title=`[${initialTask.done?'x':' '}] ${title.value}`;event.taskDone=taskDone;}else{event.title=taskMode?`[${taskDone?'x':' '}] ${title.value}`:title.value;event.taskDone=undefined;}title.setAttribute('aria-label',taskMode?'Task title':'Event title');if(saveButton)saveButton.textContent=taskMode?'Save task':'Save event';titleRow.toggleClass('is-task',taskMode);checkHit.hidden=!taskMode;checkbox.hidden=!taskMode;checkbox.checked=taskDone;hint.textContent=taskMode?'A task in your list. A date is optional.':'Tip: type [ ] then a space to add a checkbox.';updateTypeFields();};
     title.addEventListener('input',()=>{updateTitle();growTitle();this.renderMain();});checkbox.addEventListener('change',()=>{taskDone=checkbox.checked;updateTitle();this.renderMain();});updateTitle();growTitle();
     const field=(label:string,type:string,value:string,onChange:(value:string)=>void,parent:HTMLElement=form):HTMLInputElement=>{const wrap=parent.createEl('label',{cls:'rise-field'});wrap.createSpan({text:label});const input=wrap.createEl('input',{value,attr:{type,'aria-label':label}});input.addEventListener('input',()=>onChange(input.value));return input;};
     const dates=form.createDiv({cls:'rise-date-fields'});

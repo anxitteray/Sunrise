@@ -1,7 +1,7 @@
 import { TFile } from 'obsidian';
 import type CalendarPlugin from '../calendar-plugin';
 import type { CalendarExtension, CalendarExtensionContext } from '../extensions';
-import { dateKey, occursOn, taskTitle } from '../model';
+import { dateKey, isTaskDone, occursOn, taskTitle } from '../model';
 import { TasksModule } from './tasks';
 import { NotesModule } from './notes';
 import { FocusModule } from './focus';
@@ -74,7 +74,7 @@ export class WorkspaceHost implements CalendarExtension {
   }
   renderFooter(parent:HTMLElement,context:CalendarExtensionContext):void {
     if(!context.compact||context.editorOpen||!this.options.tasks||this.current()!=='calendar')return;
-    const today=dateKey(new Date()),tasks=context.events.filter(event=>taskTitle(event.title).task&&!event.archived&&occursOn(event,today)),open=tasks.filter(event=>!taskTitle(event.title).done);
+    const today=dateKey(new Date()),tasks=context.events.filter(event=>taskTitle(event.title).task&&!event.archived&&occursOn(event,today)),open=tasks.filter(event=>!isTaskDone(event));
     const drawer=parent.createEl('section',{cls:'rise-today-drawer'+(this.drawer?' is-open':'')});
     const handle=action(drawer,`Today's tasks · ${open.length}`,()=>{this.drawer=!this.drawer;context.refresh({kind:'drawer'});},undefined,'rise-today-handle');handle.setAttribute('aria-expanded',String(this.drawer));
     let start:number|undefined;

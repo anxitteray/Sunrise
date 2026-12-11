@@ -35,6 +35,7 @@ export interface CalendarEvent extends ReminderFields {
   remoteUpdated?:string;
   /** Checkbox-task metadata. Tasks are ordinary events; these fields persist in the same event YAML. */
   list?:string;
+  taskDone?:boolean;
   starred?:boolean;
   archived?:boolean;
   created?:string;
@@ -46,7 +47,7 @@ export const CALENDARS: CalendarDefinition[] = [
   { id: 'focus', name: 'Focus & wellbeing', color: 'green',folder:'Focus & wellbeing' },
   { id: 'life', name: 'Life & errands', color: 'salmon',folder:'Life & errands' },
 ];
-const EDITABLE_FIELDS=['title','date','endDate','start','end','allDay','calendar','location','url','notes','list','starred','archived','order','created','remind','remindAt','remindTimezone','remindMode','remindBefore','remindTime'] as const;
+const EDITABLE_FIELDS=['title','date','endDate','start','end','allDay','calendar','location','url','notes','list','taskDone','starred','archived','order','created','remind','remindAt','remindTimezone','remindMode','remindBefore','remindTime'] as const;
 export function eventChanged(base:CalendarEvent,draft:CalendarEvent):boolean {return EDITABLE_FIELDS.some(key=>base[key]!==draft[key]);}
 export function eventEndDate(event:CalendarEvent):string {return event.endDate??event.date;}
 /** Calendar-day differences must not change across daylight-saving transitions. */
@@ -114,6 +115,14 @@ export function taskTitle(title: string): { task: boolean; done: boolean; label:
 export function toggleTitle(title: string): string {
   const t = taskTitle(title);
   return t.task ? `[${t.done ? ' ' : 'x'}] ${t.label}` : title;
+}
+export function isTaskDone(event: Pick<CalendarEvent,'title'|'taskDone'>): boolean {
+  return event.taskDone!==undefined?event.taskDone:taskTitle(event.title).done;
+}
+export function toggleEventTask(event: CalendarEvent): CalendarEvent {
+  const done=isTaskDone(event);
+  if(event.date||event.icsUid)return {...event,taskDone:!done};
+  return {...event,title:toggleTitle(event.title),taskDone:undefined};
 }
 export function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;

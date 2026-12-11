@@ -65,7 +65,7 @@ export default class CalendarPlugin extends Plugin {
     if(!validFont(this.settings.font))this.settings.font='inter';applyFontChoice(this.settings.font);
     this.store=new EventStore(this.app,this.settings.folder,()=>this.settings.calendars,()=>this.settings.taskLists,()=>({time:this.settings.reminderTime||'09:00',timezone:this.settings.reminderTimezone||deviceTimezone()}));
     const saveEvent=this.store.save.bind(this.store),removeEvent=this.store.remove.bind(this.store);
-    this.store.save=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');await saveEvent(event);if(!this.suppressICloudPush)this.queueICloudSync(event);};
+    this.store.save=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');const prev=event.source&&event.path?this.store.parse(event.source,event.path):null;const icloudUnchanged=!!prev&&iCloudEventHash(prev)===iCloudEventHash(event)&&prev.calendar===event.calendar;await saveEvent(event);if(!this.suppressICloudPush&&!icloudUnchanged)this.queueICloudSync(event);};
     this.store.remove=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');await removeEvent(event);if(!this.suppressICloudPush)this.queueICloudDelete(event);};
     this.search=new SunriseSearchIndex(this.app,()=>this.settings.folder);
     // Plugin onload can run before the vault index contains existing folders.
@@ -500,7 +500,7 @@ export default class CalendarPlugin extends Plugin {
           await this.savePulledEvent(remote);events.push(remote);byUid.set(uid,remote);map[remote.id]={href:item.href,updated:syncTime};changed=true;continue;
         }
         remote.id=local.id;remote.path=local.path;remote.source=local.source;remote.calendar=calId;
-        for(const key of ['list','starred','archived','created','order'] as const)Object.assign(remote,{[key]:local[key]});
+        for(const key of ['list','starred','archived','created','order','taskDone'] as const)Object.assign(remote,{[key]:local[key]});
         const entry=map[local.id];if(entry)entry.href=item.href;else map[local.id]={href:item.href,updated:syncTime};
         if(iCloudEventHash(remote)===iCloudEventHash(local)&&local.calendar===calId)continue;
         await this.savePulledEvent(remote);map[local.id]={href:item.href,updated:syncTime};Object.assign(local,remote);changed=true;

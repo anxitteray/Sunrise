@@ -1,4 +1,4 @@
-import { CalendarEvent, dateKey, eventError, taskTitle, validDate, validTime } from './model';
+import { CalendarEvent, dateKey, eventError, isTaskDone, taskTitle, validDate, validTime } from './model';
 import { parseReminder, reminderYaml } from './reminders';
 
 /** Domain-only task support. Calendar never imports the optional Tasks UI. */
@@ -17,7 +17,7 @@ export function parseTask(data:Record<string,unknown>,path:string,source:string,
 }
 export function taskYaml(event:CalendarEvent,extraYaml=''):string {
   const title=taskTitle(event.title);
-  const values:Record<string,unknown>={type:'sunrise-task',id:event.id,title:title.label,list:event.list||DEFAULT_TASK_LIST.id,completed:title.done,starred:!!event.starred,archived:!!event.archived,created:event.created||new Date().toISOString(),order:event.order??0};
+  const values:Record<string,unknown>={type:'sunrise-task',id:event.id,title:title.label,list:event.list||DEFAULT_TASK_LIST.id,completed:isTaskDone(event),starred:!!event.starred,archived:!!event.archived,created:event.created||new Date().toISOString(),order:event.order??0};
   if(event.date){values.date=event.date;values.start=event.start;values.end=event.end;values.allDay=event.allDay;if(event.endDate!==undefined)values.endDate=event.endDate;}
   if(event.location)values.location=event.location;if(event.icsUid)values.icsUid=event.icsUid;
   Object.assign(values,reminderYaml(event));
@@ -32,10 +32,11 @@ export function reorderLists<T extends {id:string}>(items:readonly T[],id:string
 export function tasksFor(events:readonly CalendarEvent[],filter:TaskFilter|string,today=dateKey(new Date())):CalendarEvent[] {
   return events.filter(event=>{
     const task=taskTitle(event.title);if(!task.task)return false;
+    const done=isTaskDone(event);
     if(filter==='archive')return !!event.archived;
     if(event.archived)return false;
-    if(filter==='completed')return task.done;
-    if(task.done)return false;
+    if(filter==='completed')return done;
+    if(done)return false;
     if(filter==='all')return true;
     if(filter==='starred')return !!event.starred;
     if(filter==='today')return !!event.date&&event.date<=today;

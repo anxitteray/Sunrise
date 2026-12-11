@@ -41,7 +41,7 @@ export class NoteStore {
         const note=this.parse(source,file.path,file.stat.mtime,file.stat.ctime);return note.removed?null:note;
       }catch{issues.push(file.path);return null;}
     }));this.issues=issues;
-    return notes.filter((note):note is WorkspaceNote=>note!==null).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||(b.pinnedAt??0)-(a.pinnedAt??0)||(b.added??0)-(a.added??0)||a.title.localeCompare(b.title));
+    return notes.filter((note):note is WorkspaceNote=>note!==null).sort((a,b)=>Number(b.pinned)-Number(a.pinned)||(b.modified||b.added||0)-(a.modified||a.added||0)||(b.pinnedAt??0)-(a.pinnedAt??0)||(b.added??0)-(a.added??0)||a.title.localeCompare(b.title));
   }
   async adopt(file:TFile):Promise<WorkspaceNote> {
     const source=await this.app.vault.read(file),note=this.parse(source,file.path,file.stat.mtime,file.stat.ctime);

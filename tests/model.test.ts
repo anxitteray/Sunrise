@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CalendarEvent, taskTitle, toggleTitle, weekStart, dateKey, localDate, addDays, shiftMonths, monthDays, layoutEvents, eventError, timedMove, readableLayout } from '../src/model';
+import { CalendarEvent, taskTitle, toggleTitle, isTaskDone, toggleEventTask, weekStart, dateKey, localDate, addDays, shiftMonths, monthDays, layoutEvents, eventError, timedMove, readableLayout } from '../src/model';
+import { eventYaml } from '../src/document';
+import { iCloudEventHash } from '../src/icloud-core';
 
 const event=(id:string,start='09:00',end='10:00'):CalendarEvent=>({id,title:'A meeting',date:'2026-11-27',start,end,allDay:false,calendar:'work',location:'',notes:''});
 test('the literal [ ] prefix becomes a task and completion round-trips without losing its title',()=>{
@@ -68,4 +70,22 @@ test('invalid dates, blank task titles, and backwards time ranges cannot be save
   assert.ok(eventError(event('x','09:00','09:00')));
   assert.ok(eventError(event('x','25:00','26:00')));
   assert.equal(eventError({...event('x','10:00','09:00'),allDay:true}),null);
+});
+test('ticking a Calendar Task stores completion locally without mutating event title or iCloud hash',()=>{
+  const calTask:CalendarEvent={...event('cal-1'),title:'[ ] Shared family errand',icsUid:'apple-uid-123'};
+  assert.equal(isTaskDone(calTask),false);
+  const ticked=toggleEventTask(calTask);
+  assert.equal(ticked.title,'[ ] Shared family errand');
+  assert.equal(ticked.taskDone,true);
+  assert.equal(isTaskDone(ticked),true);
+  assert.equal(iCloudEventHash(ticked),iCloudEventHash(calTask));
+  assert.match(eventYaml(ticked),/taskDone: true/);
+  const unticked=toggleEventTask(ticked);
+  assert.equal(unticked.title,'[ ] Shared family errand');
+  assert.equal(unticked.taskDone,false);
+  assert.equal(isTaskDone(unticked),false);
+  const localTask:CalendarEvent={...event('local-1'),date:'',title:'[ ] Sunrise only task'};
+  const localTicked=toggleEventTask(localTask);
+  assert.equal(localTicked.title,'[x] Sunrise only task');
+  assert.equal(isTaskDone(localTicked),true);
 });

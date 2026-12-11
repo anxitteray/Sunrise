@@ -59,7 +59,7 @@ export class EventStore {
     if(data.allDay!==true&&(!validTime(data.start)||!validTime(data.end)))return null;
     const event: CalendarEvent={id:String(data.id || path),path,source:content,title:data.title,date:data.date,start:validTime(data.start)?data.start:'09:00',end:validTime(data.end)?data.end:'10:00',allDay:data.allDay===true,calendar:typeof data.calendar==='string'&&data.calendar?data.calendar:'personal',location:typeof data.location==='string'?data.location:'',url:typeof data.url==='string'&&data.url?data.url:undefined,notes:document.notes,icsUid:typeof data.icsUid==='string'?data.icsUid:undefined,recurrence:typeof data.recurrence==='string'?data.recurrence:undefined,readOnly:data.readOnly===true?true:undefined};
     if(data.endDate!==undefined){if(!validDate(data.endDate))return null;event.endDate=data.endDate;}
-    if(taskTitle(event.title).task){event.list=this.resolveListId(data.list);event.starred=data.starred===true;event.archived=data.archived===true;event.created=typeof data.created==='string'?data.created:undefined;event.order=typeof data.order==='number'&&Number.isFinite(data.order)?data.order:0;}
+    if(taskTitle(event.title).task){event.list=this.resolveListId(data.list);if(typeof data.taskDone==='boolean')event.taskDone=data.taskDone;event.starred=data.starred===true;event.archived=data.archived===true;event.created=typeof data.created==='string'?data.created:undefined;event.order=typeof data.order==='number'&&Number.isFinite(data.order)?data.order:0;}
     Object.assign(event,parseReminder(data));
     return eventError(event) ? null : event;
   }

@@ -1,7 +1,7 @@
 import { Menu, Modal, Notice, Platform, Setting, setIcon } from 'obsidian';
 import type CalendarPlugin from '../calendar-plugin';
 import { CalendarExtensionContext } from '../extensions';
-import { CalendarDefinition, CalendarEvent, dateKey, dayDistance, taskTitle, toggleTitle, validDate } from '../model';
+import { CalendarDefinition, CalendarEvent, dateKey, dayDistance, isTaskDone, taskTitle, toggleEventTask, validDate } from '../model';
 import { isICloudCalendarHidden } from '../icloud-core';
 import { TASK_FILTERS, TaskListDefinition, reorderLists, tasksFor } from '../task-model';
 import { fuzzyTextMatch } from '../search-core';
@@ -281,8 +281,8 @@ export class TasksModule {
       if(mode==='title')return taskTitle(a.title).label.localeCompare(taskTitle(b.title).label)||(a.order??0)-(b.order??0);
       return (a.order??0)-(b.order??0)||(a.date||'9999').localeCompare(b.date||'9999')||a.title.localeCompare(b.title)||a.id.localeCompare(b.id);
     };
-    return events.filter(event=>taskTitle(event.title).task&&!taskTitle(event.title).done&&!event.archived&&event.list===list.id).sort((a,b)=>{
-      const done=Number(taskTitle(a.title).done)-Number(taskTitle(b.title).done);
+    return events.filter(event=>taskTitle(event.title).task&&!isTaskDone(event)&&!event.archived&&event.list===list.id).sort((a,b)=>{
+      const done=Number(isTaskDone(a))-Number(isTaskDone(b));
       return done||compare(a,b)||a.id.localeCompare(b.id);
     });
   }
@@ -292,10 +292,10 @@ export class TasksModule {
     head.createEl('h3',{text:cal.name});
     this.installColumnReorder(head,column,cal.id,cal.name,'calendar');
     const body=column.createDiv({cls:'rise-task-column-body'});
-    const tasks=context.events.filter(event=>taskTitle(event.title).task&&!taskTitle(event.title).done&&!event.archived&&!!event.date&&event.calendar===cal.id&&this.matches(event)).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.order??0)-(b.order??0)||a.id.localeCompare(b.id));
+    const tasks=context.events.filter(event=>taskTitle(event.title).task&&!isTaskDone(event)&&!event.archived&&!!event.date&&event.calendar===cal.id&&this.matches(event)).sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999')||(a.order??0)-(b.order??0)||a.id.localeCompare(b.id));
     if(!tasks.length)body.createDiv({cls:'rise-workspace-empty',text:'No [ ] tasks in this calendar.'});
     for(const task of tasks)this.renderTask(body,task,context,true,true);
-    this.renderCompleted(body,context,context.events.filter(event=>taskTitle(event.title).task&&taskTitle(event.title).done&&!event.archived&&!!event.date&&event.calendar===cal.id&&this.matches(event)),true);
+    this.renderCompleted(body,context,context.events.filter(event=>taskTitle(event.title).task&&isTaskDone(event)&&!event.archived&&!!event.date&&event.calendar===cal.id&&this.matches(event)),true);
     body.addEventListener('dragover',event=>{
       if(!event.dataTransfer?.types.includes('text/sunrise-task'))return;
       event.preventDefault();event.dataTransfer.dropEffect='move';
@@ -327,7 +327,7 @@ export class TasksModule {
     const tasks=this.boardTasks(context.events,list).filter(event=>this.matches(event));
     if(!tasks.length)body.createDiv({cls:'rise-workspace-empty',text:'A little room to focus.'});
     for(const task of tasks)this.renderTask(body,task,context,true,true);
-    this.renderCompleted(body,context,context.events.filter(event=>event.list===list.id&&taskTitle(event.title).done&&!event.archived&&this.matches(event)),true);
+    this.renderCompleted(body,context,context.events.filter(event=>event.list===list.id&&isTaskDone(event)&&!event.archived&&this.matches(event)),true);
     body.addEventListener('dragover',event=>{
       if(!event.dataTransfer?.types.includes('text/sunrise-task'))return;
       event.preventDefault();event.dataTransfer.dropEffect='move';
@@ -381,7 +381,7 @@ export class TasksModule {
     menu.addSeparator();
     menu.addItem(item=>item.setTitle('Rename list').setIcon('pen-line').onClick(()=>this.renameList(list)));
     menu.addItem(item=>item.setTitle('Move list to first').setIcon('arrow-left-to-line').setDisabled(this.plugin.settings.taskLists[0]?.id===list.id).onClick(()=>{this.plugin.settings.taskLists=reorderLists(this.plugin.settings.taskLists,list.id,this.plugin.settings.taskLists[0].id,false);void this.plugin.saveSettings();}));
-    const completed=context.events.filter(event=>event.list===list.id&&taskTitle(event.title).done&&!event.archived).length;
+    const completed=context.events.filter(event=>event.list===list.id&&isTaskDone(event)&&!event.archived).length;
     menu.addItem(item=>item.setTitle('Delete all completed tasks').setIcon('circle-check').setDisabled(!completed).onClick(()=>this.confirmDeleteCompleted(list,context)));
     menu.addItem(item=>item.setTitle('Delete list').setIcon('trash-2').setWarning(true).setDisabled(this.plugin.settings.taskLists.length<2).onClick(()=>this.confirmDeleteList(list)));
     const rect=anchor.getBoundingClientRect();menu.showAtPosition({x:rect.right,y:rect.bottom});
@@ -408,7 +408,7 @@ export class TasksModule {
     modal.open();
   }
   private confirmDeleteCompleted(list:TaskListDefinition,context:CalendarExtensionContext):void {
-    const tasks=context.events.filter(event=>event.list===list.id&&taskTitle(event.title).done&&!event.archived);
+    const tasks=context.events.filter(event=>event.list===list.id&&isTaskDone(event)&&!event.archived);
     const modal=new Modal(this.plugin.app);modal.modalEl.addClass('sunrise-calendar-modal','rise-prompt','rise-theme-'+this.plugin.settings.theme);modal.titleEl.setText('Delete completed tasks in '+list.name+'?');
     modal.contentEl.createEl('p',{text:`Move ${tasks.length} completed task${tasks.length===1?'':'s'} to the Obsidian trash?`});
     new Setting(modal.contentEl).addButton(button=>button.setButtonText('Cancel').onClick(()=>modal.close())).addButton(button=>button.setButtonText('Delete completed tasks').setWarning().setClass('sunrise-destructive').onClick(()=>void (async()=>{
@@ -748,7 +748,7 @@ export class TasksModule {
     if(this.filter==='completed')return [];
     const selectedList=this.filter.startsWith('list:')?this.filter.slice(5):undefined;
     const selectedCal=this.filter.startsWith('cal:')?this.filter.slice(4):undefined;
-    return events.filter(event=>taskTitle(event.title).task&&taskTitle(event.title).done&&!event.archived&&(!selectedList||event.list===selectedList)&&(!selectedCal||event.calendar===selectedCal)).sort((a,b)=>(a.order??0)-(b.order??0)||a.id.localeCompare(b.id));
+    return events.filter(event=>taskTitle(event.title).task&&isTaskDone(event)&&!event.archived&&(!selectedList||event.list===selectedList)&&(!selectedCal||event.calendar===selectedCal)).sort((a,b)=>(a.order??0)-(b.order??0)||a.id.localeCompare(b.id));
   }
   private renderCompleted(parent:HTMLElement,context:CalendarExtensionContext,tasks:CalendarEvent[],hideList=false):void {
     if(!tasks.length)return;
@@ -780,10 +780,10 @@ export class TasksModule {
     form.addEventListener('submit',event=>{event.preventDefault();void this.add(context,add);});
   }
   renderTask(parent:HTMLElement,event:CalendarEvent,context:CalendarExtensionContext,draggable=false,hideList=false,sidebarDrag=false):void {
-    const task=taskTitle(event.title),list=this.plugin.settings.taskLists.find(item=>item.id===event.list);
-    const row=parent.createDiv({cls:'rise-workspace-task rise-purple'+(task.done?' is-done':''),attr:{'data-event-id':event.id}});
+    const task=taskTitle(event.title),done=isTaskDone(event),list=this.plugin.settings.taskLists.find(item=>item.id===event.list);
+    const row=parent.createDiv({cls:'rise-workspace-task rise-purple'+(done?' is-done':''),attr:{'data-event-id':event.id}});
     if(draggable){if(sidebarDrag)this.installSidebarTaskDrag(row,row,event,context);else this.installTaskDrag(row,row,event,context);}
-    const check=action(row,(task.done?'Mark incomplete: ':'Complete: ')+task.label,()=>{if(!this.busy)void context.saveEvent({...event,title:toggleTitle(event.title)});},'check','rise-task-check');check.setAttribute('role','checkbox');check.setAttribute('aria-checked',String(task.done));
+    const check=action(row,(done?'Mark incomplete: ':'Complete: ')+task.label,()=>{if(!this.busy)void context.saveEvent(toggleEventTask(event));},'check','rise-task-check');check.setAttribute('role','checkbox');check.setAttribute('aria-checked',String(done));
     const copy=action(row,task.label,()=>context.openEvent(event),undefined,'rise-task-copy');
     const meta=copy.createSpan({cls:'rise-task-meta'});
     const date=this.taskDateLabel(event.date);date.text&&meta.createSpan({cls:'rise-task-date-pill'+(date.overdue?' is-overdue':''),text:date.text});
