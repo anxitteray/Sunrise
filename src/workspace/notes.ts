@@ -268,7 +268,33 @@ export class NotesModule {
       const preview=fields.createDiv({cls:'rise-note-preview markdown-rendered'});const body=draft.body||'*A little space for a thought.*';void MarkdownRenderer.render(this.app,body,preview,draft.path??'',this.markdownOwner());
       preview.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest('a,input,button,img,textarea,select'))return;let caret=0;const doc=preview.ownerDocument,range=doc.caretRangeFromPoint?.(event.clientX,event.clientY);if(range){const before=range.cloneRange();before.selectNodeContents(preview);before.setEnd(range.startContainer,range.startOffset);caret=before.toString().length;}this.editCaret=caret;this.preview=false;context.refresh();window.setTimeout(()=>{const input=this.bodyInput;if(input){input.focus();const index=Math.min(markdownOffsetForPlainOffset(input.value,caret),input.value.length);input.setSelectionRange(index,index);}},30);});
     }
-    else{const body=fields.createEl('textarea',{cls:'rise-note-body',attr:{placeholder:'Take a note… Markdown, [[links]] and images welcome.','aria-label':'Note text (Markdown)'}});this.bodyInput=body;body.value=draft.body;body.addEventListener('input',()=>{draft.body=body.value;});
+    else{const body=fields.createEl('textarea',{cls:'rise-note-body',attr:{placeholder:'Take a note… Markdown, [[links]] and images welcome.','aria-label':'Note text (Markdown)'}});this.bodyInput=body;body.value=draft.body;
+      const growBody=()=>{const min=Math.max(200,Math.round(fields.clientHeight*0.55));if(growNativeTextarea(body,min))return;body.style.height='auto';body.style.height=Math.max(min,body.scrollHeight)+'px';};
+      const revealCaret=()=>{
+        const host=body.closest<HTMLElement>('.rise-native-control')??body;
+        const pos=body.selectionStart??body.value.length;
+        const before=body.value.slice(0,pos);
+        const totalLines=Math.max(1,body.value.split('\n').length);
+        const caretLine=before.split('\n').length;
+        const css=getComputedStyle(body);
+        const lineHeight=parseFloat(css.lineHeight)||(large?26:20);
+        const approxY=host.offsetTop+Math.min(host.offsetHeight,Math.max(0,(caretLine-1)*lineHeight+lineHeight));
+        const ratioY=host.offsetTop+(pos/Math.max(1,body.value.length))*host.offsetHeight;
+        const caretY=totalLines>1?Math.max(approxY,ratioY*0.6+approxY*0.4):approxY;
+        const viewTop=fields.scrollTop,viewBottom=viewTop+fields.clientHeight;
+        const margin=Math.min(56,Math.max(28,lineHeight*2));
+        if(caretY+margin>viewBottom)fields.scrollTop=Math.max(0,caretY+margin-fields.clientHeight);
+        else if(caretY-lineHeight<viewTop)fields.scrollTop=Math.max(0,caretY-lineHeight-12);
+      };
+      body.addEventListener('input',()=>{draft.body=body.value;growBody();revealCaret();});
+      body.addEventListener('focus',()=>{growBody();window.setTimeout(revealCaret,120);});
+      body.addEventListener('keyup',revealCaret);
+      const prevResize=this.titleResize;
+      this.titleResize=new ResizeObserver(()=>{const width=fields.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}growBody();if(fields.ownerDocument.activeElement===body)revealCaret();});
+      prevResize?.disconnect();
+      this.titleResize.observe(fields);
+      growBody();
+      window.requestAnimationFrame(()=>{if(body.isConnected)growBody();});
       body.addEventListener('paste',event=>{const files=Array.from(event.clipboardData?.files??[]).filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();void this.addImages(files,context);}});
       body.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files')){event.preventDefault();body.addClass('is-drop-target');}});body.addEventListener('dragleave',()=>body.removeClass('is-drop-target'));
       body.addEventListener('drop',event=>{body.removeClass('is-drop-target');const files=Array.from(event.dataTransfer?.files??[]);if(files.length){event.preventDefault();event.stopPropagation();void this.addImages(files,context);}});

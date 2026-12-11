@@ -1094,7 +1094,10 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-note-editor textarea.rise-note-title-input {font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-0.015em;padding:6px 8px 6px 0;margin:0 0 8px;background:transparent;border:1px solid transparent;border-left-width:0;border-radius:var(--r-radius-control);color:var(--r-text);box-sizing:border-box;}
 .rise-app .rise-note-editor textarea.rise-note-title-input::placeholder {color:var(--r-muted);opacity:.72;}
 .rise-app .rise-note-editor textarea.rise-note-title-input:hover,.rise-app .rise-note-editor textarea.rise-note-title-input:focus {background:var(--r-hover);border-left-width:1px;border-color:var(--r-line-strong,var(--r-line));margin-left:-8px;width:calc(100% + 16px);padding-left:7px;}
-.rise-app .rise-note-editor .rise-note-body {margin-left:-8px;width:calc(100% + 16px);padding:8px;box-sizing:border-box;}
+.rise-app .rise-note-editor .rise-note-scroll {overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:36px;}
+.rise-app.rise-compact .rise-note-editor .rise-note-scroll {padding-bottom:45vh;}
+.rise-app .rise-note-editor .rise-note-body {margin-left:-8px;width:calc(100% + 16px);padding:8px;box-sizing:border-box;flex:0 0 auto;resize:none;overflow:hidden;min-height:200px;}
+.rise-app .rise-note-editor .rise-native-control.rise-native-note-body {flex:0 0 auto;min-height:200px;}
 .rise-app .rise-note-editor.is-note-large textarea.rise-note-title-input {font-size:30px;line-height:1.2;}
 .rise-app .rise-note-editor.is-note-large .rise-note-body,.rise-app.rise-compact .rise-note-editor.is-note-large .rise-note-body,.rise-app .rise-note-editor.is-note-large .rise-note-preview {font-size:16px;line-height:1.65;}
 .rise-task-filter-bar {display:flex;align-items:center;gap:5px;width:100%;min-width:0;}
