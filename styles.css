@@ -592,12 +592,15 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-task-open-note svg {width:13px;height:13px;}
 .rise-notes-tools {display:flex;align-items:center;justify-content:space-between;}
 .rise-app .rise-note-capture {display:block;height:36px;text-align:left;border:1px solid var(--r-line);background:var(--r-bg);border-radius:4px;font-size:var(--r-type-button);padding:6px 10px;color:var(--r-muted);}
-.rise-notes-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;}
-.rise-workspace-side .rise-notes-grid {grid-template-columns:1fr;}
-.rise-note-card {border:1px solid var(--r-line);border-radius:4px;background:var(--r-bg);min-width:0;overflow:hidden;}
-.rise-app .rise-note-card-content {display:block;width:100%;height:auto;min-height:48px;text-align:left;padding:10px;font-size:var(--r-type-button);font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.4;}
+.rise-notes-list {container-type:inline-size;}
+.rise-notes-grid {display:block;column-count:2;column-gap:9px;}
+.rise-workspace-side .rise-notes-grid {column-count:1;}
+@container (min-width:640px) {.rise-notes-grid {column-count:3;column-gap:10px;}}
+@container (min-width:960px) {.rise-notes-grid {column-count:4;column-gap:12px;}}
+.rise-note-card {border:1px solid var(--r-line);border-radius:6px;background:var(--r-bg);min-width:0;overflow:hidden;display:flex;flex-direction:column;width:100%;box-sizing:border-box;break-inside:avoid;-webkit-column-break-inside:avoid;page-break-inside:avoid;margin:0 0 9px;}
+.rise-app .rise-note-card-content {display:block;flex:1 0 auto;width:100%;height:auto;min-height:48px;text-align:left;padding:10px;font-size:var(--r-type-button);font-weight:600;white-space:normal;overflow-wrap:anywhere;line-height:1.4;}
 .rise-note-excerpt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;margin-top:6px;font-size:var(--r-type-body);font-weight:400;white-space:pre-wrap;color:var(--r-muted);}
-.rise-note-card-actions {display:flex;justify-content:flex-end;gap:3px;padding:1px 6px 5px;}
+.rise-note-card-actions {display:flex;justify-content:flex-end;gap:3px;padding:1px 6px 5px;margin-top:auto;}
 .rise-app .rise-note-card-actions button {width:25px;min-width:25px;height:26px;padding:5px;color:var(--r-muted);}
 .rise-note-card-actions svg {width:13px;height:13px;}
 .rise-app .rise-note-card-actions button[aria-pressed=true] {color:var(--r-purple);background:var(--r-purple-bg);}
@@ -610,8 +613,8 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-note-body {display:block;resize:vertical;width:100%;min-height:160px;flex:1;border:0;box-shadow:none;padding:7px 1px;font-size:var(--r-type-button);line-height:1.6;background:transparent;color:var(--r-text);}
 .rise-note-preview {font-size:var(--r-type-button);line-height:1.6;min-height:100px;flex:1 0 auto;overflow-wrap:anywhere;}
 .rise-note-preview {--text-normal:var(--r-text);--text-muted:var(--r-muted);--background-primary:var(--r-panel);--background-secondary:var(--r-bg);--code-background:var(--r-bg);--code-normal:var(--r-text);--link-color:var(--r-purple);}
-.rise-note-footer {display:flex;gap:6px;align-items:center;padding:8px 12px;border-top:1px solid var(--r-line);flex-shrink:0;}
-.rise-app .rise-note-footer .rise-primary {margin-left:auto;min-width:90px;}
+.rise-note-footer {display:flex;justify-content:flex-start;gap:8px;align-items:center;padding:8px 12px;border-top:1px solid var(--r-line);flex-shrink:0;}
+.rise-app .rise-note-footer .rise-primary {margin-left:0;min-width:90px;}
 .rise-app .rise-note-footer button {font-size:var(--r-type-button);height:32px;border-radius:4px;}
 .rise-constrained:not(.rise-compact) .rise-workspace-side {position:absolute;right:38px;top:0;bottom:var(--rise-host-inset,12px);padding-bottom:0;z-index:6;box-shadow:-8px 0 24px #0001;}
 .rise-compact .rise-toolbar:has(>.rise-workspace-nav) {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:38px 36px;gap:4px 8px;padding:6px 12px 4px;align-items:center;}
@@ -702,7 +705,8 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .sunrise-calendar-modal .rise-touch-ghost {position:fixed;z-index:1000;pointer-events:none;padding:7px 12px;border:1px solid var(--r-purple);border-radius:4px;background:var(--r-panel);color:var(--r-text);}
 .rise-app .rise-note-card-content {padding:0;}
 .rise-note-card-copy {display:block;padding:10px;}
-.rise-note-cover {display:block;width:100%;aspect-ratio:16/9;height:auto;object-fit:cover;border-bottom:1px solid var(--r-line);}
+.rise-note-cover {display:block;width:100%;aspect-ratio:16/9;height:auto;max-height:160px;object-fit:cover;border-bottom:1px solid var(--r-line);}
+.is-mobile .rise-app .rise-note-cover,.rise-app.rise-compact .rise-note-cover {max-height:120px;}
 .rise-note-preview img,.rise-note-preview .image-embed {max-width:100%;height:auto;}
 .rise-note-preview .image-embed img {object-fit:contain;}
 .rise-compact .rise-note-preview img,.workspace-split:is(.mod-left-split,.mod-right-split) .rise-note-preview img {max-height:200px;width:auto;max-width:100%;object-fit:contain;}
@@ -1003,8 +1007,8 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-tasks-sidebar .rise-task-nav {gap:6px;}
 
 /* Next round Notes batch: one-row card actions and image-free card excerpts. */
-.rise-note-card-actions {flex-wrap:nowrap;gap:2px;padding-right:4px;padding-left:4px;}
-.rise-app.rise-compact .rise-note-card-actions button {width:32px;min-width:32px;height:32px;padding:7px;}
+.rise-note-card-actions {flex-wrap:nowrap;gap:2px;padding:2px 6px 6px;}
+.rise-app.rise-compact .rise-note-card-actions button,.is-mobile .rise-app .rise-note-card-actions button {width:28px!important;min-width:0!important;max-width:28px!important;height:28px!important;padding:4px!important;flex:0 1 28px!important;}
 .rise-note-card-preview img,.rise-note-card-preview .image-embed {display:none;}
 
 /* Next round Calendar batch: fixed today discs, agenda checks and compact calendar rows. */
@@ -1076,7 +1080,7 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 
 /* Batch 3: note covers, excerpts and tag chips. */
 .rise-app .rise-note-card-preview {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;position:relative;max-height:calc(1.45em * 6);}
-.rise-app .rise-note-card-preview::after {content:'';position:absolute;left:0;right:0;bottom:0;height:1.8em;background:linear-gradient(transparent,var(--r-panel));pointer-events:none;}
+.rise-app .rise-note-card-preview.is-overflowing::after {content:'';position:absolute;left:0;right:0;bottom:0;height:1.8em;background:linear-gradient(transparent,var(--r-bg));pointer-events:none;}
 .rise-app .rise-note-card-preview :is(img,.image-embed) {display:none!important;}
 .rise-app .rise-note-open-cover-wrap {position:relative;width:100%;aspect-ratio:16/9;height:auto;max-height:240px;border-radius:var(--r-radius-control);overflow:hidden;margin-bottom:14px;flex-shrink:0;background:var(--r-hover);user-select:none;}
 .rise-app .rise-note-open-cover-wrap.is-repositioning {cursor:grab;touch-action:none;}
@@ -1091,9 +1095,9 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-note-open-cover-wrap.is-repositioning .rise-note-cover-hint {opacity:1;}
 .rise-app .rise-note-editor-top {justify-content:flex-end;}
 .rise-app .rise-note-editor-top .rise-note-done-btn {margin-right:auto;height:28px;padding:0 10px;border-radius:var(--r-radius-control);background:var(--r-purple-bg);color:var(--r-purple);font-size:var(--r-type-caption);font-weight:600;border:0;}
-.rise-app .rise-note-editor textarea.rise-note-title-input {font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-0.015em;padding:6px 8px 6px 0;margin:0 0 8px;background:transparent;border:1px solid transparent;border-left-width:0;border-radius:var(--r-radius-control);color:var(--r-text);box-sizing:border-box;}
+.rise-app .rise-note-editor textarea.rise-note-title-input {font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-0.015em;padding:6px 0;margin:0 0 8px;background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;border-radius:0;color:var(--r-text);box-sizing:border-box;}
 .rise-app .rise-note-editor textarea.rise-note-title-input::placeholder {color:var(--r-muted);opacity:.72;}
-.rise-app .rise-note-editor textarea.rise-note-title-input:hover,.rise-app .rise-note-editor textarea.rise-note-title-input:focus {background:var(--r-hover);border-left-width:1px;border-color:var(--r-line-strong,var(--r-line));margin-left:-8px;width:calc(100% + 16px);padding-left:7px;}
+.rise-app .rise-note-editor textarea.rise-note-title-input:hover,.rise-app .rise-note-editor textarea.rise-note-title-input:focus,.rise-app .rise-note-editor textarea.rise-note-title-input:focus-visible {background:transparent!important;border:0!important;outline:none!important;box-shadow:none!important;margin-left:0;width:100%;padding-left:0;}
 .rise-app .rise-note-editor {position:relative;}
 .rise-app .rise-note-editor .rise-note-scroll {overflow-y:auto;-webkit-overflow-scrolling:touch;padding-bottom:36px;}
 .rise-app.rise-compact .rise-note-editor .rise-note-scroll {padding-bottom:45vh;}
@@ -1202,7 +1206,7 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-editor-footer .rise-text-button {flex:0 0 auto;white-space:nowrap;padding:0 8px;}
 .rise-app .rise-editor-secondary {flex:0 0 100%;}
 .rise-app.rise-compact .rise-editor-footer {padding:7px 12px max(7px,env(safe-area-inset-bottom));}
-.is-mobile .rise-app .rise-note-footer {padding:10px 16px max(10px,env(safe-area-inset-bottom));gap:10px;justify-content:flex-end;}
+.is-mobile .rise-app .rise-note-footer {padding:10px 16px max(10px,env(safe-area-inset-bottom));gap:10px;justify-content:flex-start;}
 .is-mobile .rise-app .rise-editor-footer,.is-mobile .rise-app.rise-compact .rise-editor-footer {padding-right:76px;}
 .rise-app.rise-compact .rise-workspace-task button.rise-task-check[aria-checked=true] {background:transparent;border-color:transparent;}
 .rise-app.rise-compact .rise-workspace-task .rise-task-check[aria-checked=true]::before {background:var(--r-purple);border-color:var(--r-purple);}

@@ -465,7 +465,12 @@ export class NoteLiveEditor {
             return false;
           }
         }),
-        EditorView.contentAttributes.of({'aria-label':'Note text (Markdown)'})
+        EditorView.contentAttributes.of({
+          'aria-label':'Note text (Markdown)',
+          spellcheck:'true',
+          autocorrect:'on',
+          autocapitalize:'on'
+        })
       ]
     });
     this.view=new EditorView({state,parent:options.parent});

@@ -53,7 +53,7 @@ export class WorkspaceHost implements CalendarExtension {
     if((!context.compact&&!full)||(!full&&page==='calendar'))return false;
     const heading=full?'tasks':page;
     const header=parent.createEl('header',{cls:'rise-workspace-toolbar'});header.createEl('h2',{text:heading==='tasks'?'Tasks':heading==='notes'?'Notes':'Focus'});this.icons(header,context,true);
-    if(heading!=='focus')action(header,heading==='tasks'?'Add a task':'New note',()=>{if(heading==='tasks')context.newTask(this.tasks.selectedList());else{this.notes.create();context.refresh();this.notes.focusTitle();}},'plus','rise-primary');
+    if(heading!=='focus')action(header,heading==='tasks'?'Add a task':'New note',()=>{if(heading==='tasks')context.newTask(this.tasks.selectedList());else{this.notes.create();context.refresh();this.notes.focusBody();}},'plus','rise-primary');
     if(full)this.tasks.renderBoardSearch(header);
     action(header,'Change appearance',context.changeTheme,'sun-moon');return true;
   }

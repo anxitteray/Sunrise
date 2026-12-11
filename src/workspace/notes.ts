@@ -55,6 +55,7 @@ export class NotesModule {
   }
   editing():boolean {return this.draft!==null;}
   focusTitle():void {this.titleInput?.focus();}
+  focusBody():void {if(this.bodyEditor)this.bodyEditor.focus();else this.titleInput?.focus();}
   create():void {if(this.busy||this.hasDraft()){new Notice('Save or close the current note first. Your draft is kept.');return;}this.draft={id:crypto.randomUUID(),title:'',body:'',pinned:false,archived:false,modified:Date.now(),added:Date.now(),origin:'created'};this.message='';this.preview=false;}
   private open(note:WorkspaceNote,context:CalendarExtensionContext):void {this.draft={...note};this.preview=true;this.message='';context.refresh();}
   async openPath(path:string,context:CalendarExtensionContext):Promise<void> {
@@ -74,7 +75,7 @@ export class NotesModule {
     if(this.draft){this.renderEditor(pane,context);return;}
     const tools=pane.createDiv({cls:'rise-workspace-controls'});
     const row=tools.createDiv({cls:'rise-notes-tools rise-compact-note-tools'});
-    const capture=action(row,'Take a note…',()=>{this.create();context.refresh();this.focusTitle();},undefined,'rise-note-capture');
+    const capture=action(row,'Take a note…',()=>{this.create();context.refresh();this.focusBody();},undefined,'rise-note-capture');
     capture.setAttribute('aria-label','New note');
     action(row,'Add existing note',()=>new ExistingNoteModal(this.app,async file=>{
       try{const note=await this.store.adopt(file);this.open(note,context);}catch(error){new Notice(String(error));}
@@ -106,7 +107,7 @@ export class NotesModule {
     open.addEventListener('keydown',event=>{if(event.target===open&&(event.key==='Enter'||event.key===' '))activate(event);});
     const cover=this.images.cardCover(note);if(cover){const image=open.createEl('img',{cls:`rise-note-cover${cover.invert?' rise-image-invert':''}`,attr:{src:cover.src,alt:cover.alt,loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}});if(note.coverPosition!==undefined)image.style.objectPosition=`50% ${clampCoverPosition(note.coverPosition)}%`;image.addEventListener('error',()=>{image.hidden=true;});}
     const copy=open.createSpan({cls:'rise-note-card-copy'});copy.createSpan({text:note.title||'Untitled note'});
-    const cardBody=withoutNoteImages(note.body).replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu,'$1');if(cardBody.trim()){const preview=copy.createDiv({cls:'rise-note-card-preview markdown-rendered'});void MarkdownRenderer.render(this.app,cardBody,preview,note.path??'',this.markdownOwner());}
+    const cardBody=withoutNoteImages(note.body).replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu,'$1');if(cardBody.trim()){const preview=copy.createDiv({cls:'rise-note-card-preview markdown-rendered'});void MarkdownRenderer.render(this.app,cardBody,preview,note.path??'',this.markdownOwner()).then(()=>{requestAnimationFrame(()=>{if(preview.isConnected)preview.classList.toggle('is-overflowing',preview.scrollHeight>preview.clientHeight+2);});});}
     if(note.tags?.length){const tags=card.createDiv({cls:'rise-note-tags'});for(const tag of note.tags.slice(0,3))action(tags,tag,()=>{this.query=tag;context.refresh();});if(note.tags.length>3)tags.createSpan({cls:'rise-note-tag-more',text:`+${note.tags.length-3}`});}
     const actions=card.createDiv({cls:'rise-note-card-actions'});
     const pin=action(actions,note.pinned?'Unpin note':'Pin note',()=>void this.update({...note,pinned:!note.pinned,pinnedAt:note.pinned?undefined:Date.now()},context),'pin');pin.setAttribute('aria-pressed',String(note.pinned));
@@ -240,7 +241,6 @@ export class NotesModule {
   private renderEditor(parent:HTMLElement,context:CalendarExtensionContext):void {
     const draft=this.draft!,large=this.getFontSize()==='large',form=parent.createEl('form',{cls:'rise-note-editor'+(large?' is-note-large':'')});this.cleanupFormatBar?.();this.cleanupFormatBar=undefined;this.bodyEditor?.destroy();this.bodyEditor=undefined;
     const top=form.createDiv({cls:'rise-note-editor-top'});
-    if(!this.preview)action(top,'Done',()=>{this.preview=true;context.refresh();},undefined,'rise-note-done-btn');
     const sizeBtn=action(top,large?'Text size: Large (switch to Small)':'Text size: Small (switch to Large)',()=>{this.setFontSize(large?'small':'large');context.refresh();},'a-large-small',large?'is-active':'');
     sizeBtn.setAttribute('aria-pressed',String(large));
     const pin=action(top,draft.pinned?'Unpin note':'Pin note',()=>{draft.pinned=!draft.pinned;draft.pinnedAt=draft.pinned?Date.now():undefined;pin.setAttribute('aria-pressed',String(draft.pinned));pin.title=draft.pinned?'Unpin note':'Pin note';pin.setAttribute('aria-label',pin.title);},'pin');pin.setAttribute('aria-pressed',String(draft.pinned));
@@ -365,7 +365,7 @@ export class NotesModule {
     const footer=form.createDiv({cls:'rise-note-footer'});
     const save=action(footer,'Save note',()=>{},undefined,'rise-primary');this.saveButton=save;save.type='submit';save.disabled=this.busy;
     action(footer,'Cancel',()=>this.close(context),undefined,'rise-note-cancel');
-    form.addEventListener('submit',event=>{event.preventDefault();if(this.busy)return;const problem=noteError(draft);if(problem){error.textContent=problem;return;}
+    form.addEventListener('submit',event=>{event.preventDefault();if(this.busy)return;const active=form.ownerDocument.activeElement;if(active instanceof HTMLElement)active.blur();const problem=noteError(draft);if(problem){error.textContent=problem;return;}
       this.busy=true;save.disabled=true;void this.store.save(draft).then(()=>{this.draft=null;this.message='';this.preview=false;context.refresh();}).catch(reason=>{this.message=reason instanceof Error?reason.message:String(reason);if(this.errorEl)this.errorEl.textContent=this.message;}).finally(()=>{this.busy=false;save.disabled=false;if(this.saveButton)this.saveButton.disabled=false;});
     });
   }
