@@ -138,6 +138,8 @@ export class CalendarView extends ItemView {
       this.updateViewport();
     });observer.observe(this.contentEl);this.register(()=>observer.disconnect());
     this.registerInterval(window.setInterval(()=>this.updateNow(),60000));
+    const mobileStart=this.plugin.settings.mobileDefaultView;
+    if(Platform.isMobile&&(mobileStart==='tasks'||mobileStart==='notes'))this.extension?.activate?.(mobileStart,false);
     // A restored leaf must not hold layout-ready hostage to its own migration.
     if(this.app.workspace.layoutReady)await this.reload();else void this.reload();
   }
@@ -148,7 +150,12 @@ export class CalendarView extends ItemView {
   private cycleTheme():void {
     const snap=this.motion.capture(this.root);
     const hostIsDark=this.root.ownerDocument.body.classList.contains('theme-dark');
+    const prevWasDark=this.plugin.settings.theme==='dark'||(this.plugin.settings.theme==='system'&&hostIsDark);
     const next=nextTheme(this.plugin.settings.theme,hostIsDark);
+    if(snap){
+      snap.copy.classList.remove('rise-theme-system','rise-theme-light','rise-theme-dark');
+      snap.copy.classList.add(prevWasDark?'rise-theme-dark':'rise-theme-light');
+    }
     this.plugin.settings.theme=next;
     this.root.classList.remove('rise-theme-system','rise-theme-light','rise-theme-dark');
     this.root.classList.add('rise-theme-'+next);

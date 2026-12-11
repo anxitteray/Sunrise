@@ -93,7 +93,10 @@ export class SunriseMotion {
     layer.addClass('rise-theme-fade-layer');
     if(!layer.isConnected||typeof layer.animate!=='function'){this.remove(layer);return;}
     try{
-      const animation=layer.animate([{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(100% 0 0 0)'}],{duration,easing:EASE});
+      const animation=layer.animate(
+        [{clipPath:'inset(0% 0% 0% 0%)'},{clipPath:'inset(100% 0% 0% 0%)'}],
+        {duration,easing:EASE,fill:'forwards'}
+      );
       this.animations.add(animation);
       const clean=()=>{this.animations.delete(animation);this.remove(layer);};
       void animation.finished.then(clean,clean);

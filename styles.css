@@ -435,8 +435,8 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 :is(.rise-app,.sunrise-calendar-modal) .rise-notion-gray {--r-calendar-bg:var(--r-notion-gray-bg);--r-calendar-text:var(--r-notion-gray-text);--r-calendar-line:var(--r-notion-gray-line);}
 .rise-app .rise-event {--r-event-accent:var(--r-calendar-line,var(--r-blue-line));background:var(--r-calendar-bg,var(--r-blue-bg));color:var(--r-calendar-text,var(--r-blue-text));border-color:var(--r-calendar-line,var(--r-blue-line));}
 .modal-container .modal.sunrise-calendar-modal {width:min(560px,calc(100vw - 24px));max-width:calc(100vw - 24px);height:auto;max-height:calc(100vh - 48px);max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 32px);padding:16px;display:flex;flex-direction:column;overflow:hidden;border-radius:6px;background:var(--r-panel);color:var(--r-text);}
-.sunrise-calendar-modal .modal-title {font-size:var(--r-type-subheading);line-height:1.3;margin:0;padding-right:32px;}
-.sunrise-calendar-modal .modal-content {min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:12px;padding:0 2px 4px;}
+.sunrise-calendar-modal .modal-title,.modal.rise-prompt .modal-title {font-size:var(--r-type-subheading);line-height:1.3;margin:0!important;padding:0 36px 0 0!important;text-align:left!important;}
+.sunrise-calendar-modal .modal-content,.modal.rise-prompt .modal-content {min-width:0;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin-top:12px;padding:0 2px 4px!important;text-align:left!important;}
 .sunrise-calendar-modal p {font-size:var(--r-type-body);line-height:1.45;margin:0 0 10px;}
 .sunrise-calendar-manager {padding:10px 0;border-bottom:1px solid var(--r-line);min-width:0;}
 .sunrise-calendar-group {font-size:var(--r-type-caption);font-weight:650;color:var(--r-muted);letter-spacing:.04em;text-transform:uppercase;margin:12px 0 2px;}
@@ -659,7 +659,7 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 /* Motion copies are clipped, non-interactive and excluded from accessibility.
    Only transforms/opacity animate; heights, positions and Markdown writes never wait. */
 .rise-motion-layer {position:absolute;z-index:30;overflow:hidden;contain:layout paint;background:var(--r-bg);pointer-events:none!important;}
-.rise-theme-fade-layer {z-index:90;}
+.rise-theme-fade-layer {z-index:90;background:transparent!important;contain:none!important;will-change:clip-path;}
 .rise-motion-layer,.rise-motion-layer * {pointer-events:none!important;user-select:none!important;}
 .rise-touch-ghost {left:0;top:0;}
 /* 0.9: the same Sunrise surfaces, 4px cards, typography and small Lucide actions. */
@@ -1121,7 +1121,7 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-note-body-host .rise-cm-checkbox-wrap {display:inline-flex;align-items:center;vertical-align:middle;margin-right:10px!important;padding-right:2px;}
 .rise-app .rise-note-body-host .rise-cm-checkbox {width:15px;height:15px;margin:0!important;cursor:pointer;accent-color:var(--r-purple,#7161ec);}
 .rise-app .rise-note-format-bar {display:flex;align-items:center;gap:2px;padding:4px 6px;background:var(--r-panel);border:1px solid var(--r-line);z-index:20;}
-.rise-app .rise-note-format-bar.is-phone {flex-shrink:0;border-left:0;border-right:0;border-bottom:0;overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:5px 8px;gap:4px;}
+.rise-app .rise-note-format-bar.is-phone {flex-shrink:0;border-left:0;border-right:0;border-top:1px solid var(--r-line);border-bottom:1px solid var(--r-line);overflow-x:auto;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:6px 12px;gap:4px;}
 .rise-app .rise-note-format-bar.is-phone::-webkit-scrollbar {display:none;}
 .rise-app .rise-note-format-bar.is-floating {position:absolute;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.14);opacity:0;pointer-events:none;transition:opacity 120ms ease;}
 .rise-app .rise-note-format-bar.is-floating.is-visible {opacity:1;pointer-events:auto;}
@@ -1202,7 +1202,8 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-app .rise-editor-footer .rise-text-button {flex:0 0 auto;white-space:nowrap;padding:0 8px;}
 .rise-app .rise-editor-secondary {flex:0 0 100%;}
 .rise-app.rise-compact .rise-editor-footer {padding:7px 12px max(7px,env(safe-area-inset-bottom));}
-.is-mobile .rise-app .rise-note-footer,.is-mobile .rise-app .rise-editor-footer,.is-mobile .rise-app.rise-compact .rise-editor-footer {padding-right:76px;}
+.is-mobile .rise-app .rise-note-footer {padding:10px 16px max(10px,env(safe-area-inset-bottom));gap:10px;justify-content:flex-end;}
+.is-mobile .rise-app .rise-editor-footer,.is-mobile .rise-app.rise-compact .rise-editor-footer {padding-right:76px;}
 .rise-app.rise-compact .rise-workspace-task button.rise-task-check[aria-checked=true] {background:transparent;border-color:transparent;}
 .rise-app.rise-compact .rise-workspace-task .rise-task-check[aria-checked=true]::before {background:var(--r-purple);border-color:var(--r-purple);}
 .rise-app.rise-compact .rise-workspace-task .rise-task-check[aria-checked=true] svg {position:relative;z-index:1;color:#fff;}

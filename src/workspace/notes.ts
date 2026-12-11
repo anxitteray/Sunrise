@@ -271,7 +271,7 @@ export class NotesModule {
       preview.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest('a,input,button,img,textarea,select'))return;let caret=0;const doc=preview.ownerDocument,range=doc.caretRangeFromPoint?.(event.clientX,event.clientY);if(range){const before=range.cloneRange();before.selectNodeContents(preview);before.setEnd(range.startContainer,range.startOffset);caret=before.toString().length;}this.editCaret=caret;this.preview=false;context.refresh();window.setTimeout(()=>{const input=this.bodyEditor;if(input){input.focus();const index=Math.min(markdownOffsetForPlainOffset(input.value,caret),input.value.length);input.setSelectionRange(index,index);}},30);});
     }
     else{
-      const isPhone=Platform.isMobile;
+      const isPhone=Platform.isMobile||context.compact;
       const bar=form.createDiv({cls:'rise-note-format-bar'+(isPhone?' is-phone':' is-floating'),attr:{role:'toolbar','aria-label':'Text formatting'}});
       const buttons=new Map<FormatAction,HTMLButtonElement>();
       const addFmt=(act:FormatAction,label:string,titleText:string,iconName?:string,extraCls?:string)=>{
@@ -300,17 +300,6 @@ export class NotesModule {
         for(const [k,on] of map){const b=buttons.get(k);if(b){b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on));}}
       };
 
-      let kbReserve=0;
-      const positionPhoneBar=()=>{
-        if(!isPhone)return;
-        const vv=window.visualViewport;
-        if(!vv){kbReserve=0;bar.style.transform='';return;}
-        const formRect=form.getBoundingClientRect();
-        const visibleBottom=vv.offsetTop+vv.height;
-        const overlap=Math.max(0,Math.round(formRect.bottom-visibleBottom));
-        kbReserve=overlap>60?overlap:0;
-        bar.style.transform=kbReserve?`translateY(-${kbReserve}px)`:'';
-      };
       const positionFloatingBar=(hasSel:boolean,focused:boolean)=>{
         if(isPhone)return;
         if(!hasSel||!focused||!this.bodyEditor){bar.classList.remove('is-visible');return;}
@@ -340,27 +329,17 @@ export class NotesModule {
         onPasteFiles:files=>{void this.addImages(files,context);},
         onDropFiles:files=>{void this.addImages(files,context);},
         onCaretActivity:()=>{
-          positionPhoneBar();
-          if(editor.hasFocus)editor.revealCaret(fields,kbReserve+(isPhone?48:0));
+          if(editor.hasFocus)editor.revealCaret(fields,isPhone?24:0);
         }
       });
       this.bodyEditor=editor;
       const onScroll=()=>{if(!isPhone&&bar.classList.contains('is-visible'))positionFloatingBar(editor.selectionStart!==editor.selectionEnd,editor.hasFocus);};
       fields.addEventListener('scroll',onScroll,{passive:true});
-      const onVv=()=>{positionPhoneBar();if(editor.hasFocus)editor.revealCaret(fields,kbReserve+(isPhone?48:0));};
-      if(isPhone&&window.visualViewport){
-        window.visualViewport.addEventListener('resize',onVv);
-        window.visualViewport.addEventListener('scroll',onVv);
-      }
       this.cleanupFormatBar=()=>{
         fields.removeEventListener('scroll',onScroll);
-        if(isPhone&&window.visualViewport){
-          window.visualViewport.removeEventListener('resize',onVv);
-          window.visualViewport.removeEventListener('scroll',onVv);
-        }
       };
       const prevResize=this.titleResize;
-      this.titleResize=new ResizeObserver(()=>{const width=fields.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}positionPhoneBar();if(editor.hasFocus)editor.revealCaret(fields,kbReserve+(isPhone?48:0));});
+      this.titleResize=new ResizeObserver(()=>{const width=fields.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}if(editor.hasFocus)editor.revealCaret(fields,isPhone?24:0);});
       prevResize?.disconnect();
       this.titleResize.observe(fields);
     }
@@ -382,7 +361,7 @@ export class NotesModule {
     });
     const error=fields.createDiv({cls:'rise-form-error',text:this.message,attr:{role:'alert'}});this.errorEl=error;
     const phoneBar=form.querySelector('.rise-note-format-bar.is-phone');
-    if(phoneBar)form.appendChild(phoneBar);
+    if(phoneBar)form.insertBefore(phoneBar,fields);
     const footer=form.createDiv({cls:'rise-note-footer'});
     const save=action(footer,'Save note',()=>{},undefined,'rise-primary');this.saveButton=save;save.type='submit';save.disabled=this.busy;
     action(footer,'Cancel',()=>this.close(context),undefined,'rise-note-cancel');

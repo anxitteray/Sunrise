@@ -15,8 +15,8 @@ import { eventUid } from './ics';
 import { ICloudAccount, ICloudCalendar, createICloudCalendar, deleteICloudEvent, discoverICloudCalendars, fetchICloudEvents, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, mapAppleColorToSunrise, probeICloudCalendar, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, withPushMap } from './icloud';
 import { renameWithLinks } from './file-operations';
 
-export interface CalendarSettings { folder: string; theme: 'system'|'light'|'dark'; monday: boolean; hour24: boolean;calendars:CalendarDefinition[];taskLists:TaskListDefinition[];reminderTime?:string;reminderTimezone?:string;secondTimezone?:string;font?:SunriseFont;storageVersion?:number;icloud?:ICloudAccount;extensions?:Record<string,unknown> }
-const DEFAULTS: CalendarSettings={folder:'Sunrise',theme:'system',monday:true,hour24:true,calendars:CALENDARS.map(c=>({...c})),taskLists:[{...DEFAULT_TASK_LIST}]};
+export interface CalendarSettings { folder: string; theme: 'system'|'light'|'dark'; monday: boolean; hour24: boolean;calendars:CalendarDefinition[];taskLists:TaskListDefinition[];reminderTime?:string;reminderTimezone?:string;secondTimezone?:string;font?:SunriseFont;storageVersion?:number;icloud?:ICloudAccount;extensions?:Record<string,unknown>;mobileDefaultView?:'calendar'|'tasks'|'notes';openOnStartup?:boolean }
+const DEFAULTS: CalendarSettings={folder:'Sunrise',theme:'system',monday:true,hour24:true,calendars:CALENDARS.map(c=>({...c})),taskLists:[{...DEFAULT_TASK_LIST}],mobileDefaultView:'calendar',openOnStartup:false};
 const ICLOUD_SECRET_ID='sunrise-icloud-app-password';
 
 export default class CalendarPlugin extends Plugin {
@@ -96,6 +96,7 @@ export default class CalendarPlugin extends Plugin {
     });
     this.register(()=>window.clearTimeout(this.refreshTimer));
     this.app.workspace.onLayoutReady(()=>{
+      if(this.settings.openOnStartup)void this.openCalendar();
       window.setTimeout(()=>this.queueICloudPull(),1500);
       this.registerInterval(window.setInterval(()=>this.queueICloudPull(),3*60*1000));
     });
@@ -545,6 +546,8 @@ class SunriseSettingsTab extends PluginSettingTab {
       this.plugin.settings.folder=folder; await this.plugin.saveSettings();
     }));
     new Setting(containerEl).setName('Appearance').addDropdown(drop=>drop.addOptions({system:'Match Obsidian',light:'Light',dark:'Dark'}).setValue(this.plugin.settings.theme).onChange(async value=>{this.plugin.settings.theme=value as CalendarSettings['theme'];await this.plugin.saveSettings();}));
+    new Setting(containerEl).setName('Open Sunrise when Obsidian starts').setDesc('Automatically open Sunrise when Obsidian launches (phone and desktop).').addToggle(toggle=>toggle.setValue(!!this.plugin.settings.openOnStartup).onChange(async value=>{this.plugin.settings.openOnStartup=value;await this.plugin.saveSettings();}));
+    new Setting(containerEl).setName('Mobile default view').setDesc('Which view opens first when launching Sunrise on phone.').addDropdown(drop=>drop.addOptions({calendar:'Calendar',tasks:'Tasks',notes:'Notes'}).setValue(this.plugin.settings.mobileDefaultView||'calendar').onChange(async value=>{if(value==='calendar'||value==='tasks'||value==='notes'){this.plugin.settings.mobileDefaultView=value;await this.plugin.saveSettings();}}));
     new Setting(containerEl).setName('Interface font').setDesc('Bundled for offline use. Chinese text still falls back to the system font.').addDropdown(drop=>{for(const [value,font] of Object.entries(FONT_CHOICES))drop.addOption(value,font.label);drop.setValue(this.plugin.settings.font||'inter').onChange(async value=>{if(!validFont(value))return;this.plugin.settings.font=value;applyFontChoice(value);applyFontChoice(value,containerEl.ownerDocument);await this.plugin.saveSettings();});});
     new Setting(containerEl).setName('Start week on Monday').addToggle(toggle=>toggle.setValue(this.plugin.settings.monday).onChange(async value=>{this.plugin.settings.monday=value;await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('24-hour time').addToggle(toggle=>toggle.setValue(this.plugin.settings.hour24).onChange(async value=>{this.plugin.settings.hour24=value;await this.plugin.saveSettings();}));

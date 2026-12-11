@@ -51,8 +51,8 @@ test('fadeTheme runs a 900ms top-to-bottom clip-path wipe and removes its layer 
   const motion=new SunriseMotion(root);
   motion.fadeTheme({copy:{style:{}} as HTMLElement,rect:{left:0,top:0,width:1280,height:800} as DOMRect,scrolls:[]});
   assert.equal(addedClass,'rise-theme-fade-layer');
-  assert.deepEqual(capturedFrames,[{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(100% 0 0 0)'}]);
-  assert.deepEqual(capturedOpts,{duration:900,easing:'cubic-bezier(0.22, 1, 0.36, 1)'});
+  assert.deepEqual(capturedFrames,[{clipPath:'inset(0% 0% 0% 0%)'},{clipPath:'inset(100% 0% 0% 0%)'}]);
+  assert.deepEqual(capturedOpts,{duration:900,easing:'cubic-bezier(0.22, 1, 0.36, 1)',fill:'forwards'});
   finish();await Promise.resolve();
   assert.equal(removed,true);
   motion.destroy();
