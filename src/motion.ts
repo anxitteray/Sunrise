@@ -5,6 +5,10 @@ export interface MotionSnapshot {copy:HTMLElement;rect:DOMRect;scrolls:{element:
 const EASE='cubic-bezier(0.22, 1, 0.36, 1)';
 const SCROLLERS='.rise-time-scroll,.rise-list-scroll,.rise-workspace-list,.rise-today-list,.rise-note-scroll,.rise-editor-form';
 
+export function nextTheme(current:'system'|'light'|'dark',hostIsDark:boolean):'light'|'dark' {
+  const isDark=current==='dark'||(current==='system'&&hostIsDark);
+  return isDark?'light':'dark';
+}
 export class SunriseMotion {
   private animations=new Set<Animation>();
   private layers=new Set<HTMLElement>();
@@ -82,7 +86,7 @@ export class SunriseMotion {
     if(!this.enabled)return;const layer=this.mount(snapshot);
     this.animate(layer,[{opacity:1,transform:'translate3d(0,0,0)'},{opacity:0,transform:'translate3d(12px,0,0)'}],160,()=>this.remove(layer));
   }
-  fadeTheme(snapshot:MotionSnapshot|undefined,duration=600):void {
+  fadeTheme(snapshot:MotionSnapshot|undefined,duration=900):void {
     if(!this.enabled||!snapshot)return;
     this.cancel();
     const layer=this.mount(snapshot);

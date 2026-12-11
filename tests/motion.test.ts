@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {SunriseMotion} from '../src/motion';
+import {SunriseMotion, nextTheme} from '../src/motion';
 
 function harness(){
   const media=Object.assign(new EventTarget(),{matches:false});
@@ -34,7 +34,7 @@ test('unsupported or detached animation targets degrade to final UI without thro
   h.motion.animate({...h.element,isConnected:false} as HTMLElement,[],240,()=>complete++);
   assert.equal(h.calls(),0);assert.equal(complete,2);h.motion.destroy();
 });
-test('fadeTheme runs a 600ms top-to-bottom clip-path wipe and removes its layer on finish',async()=>{
+test('fadeTheme runs a 900ms top-to-bottom clip-path wipe and removes its layer on finish',async()=>{
   const media=Object.assign(new EventTarget(),{matches:false});
   let finish!:()=>void,capturedFrames:unknown,capturedOpts:unknown,removed=false,addedClass='';
   const layer={
@@ -49,11 +49,17 @@ test('fadeTheme runs a 600ms top-to-bottom clip-path wipe and removes its layer 
     ownerDocument:{defaultView:{matchMedia:()=>media},createElement:()=>layer}
   } as unknown as HTMLElement;
   const motion=new SunriseMotion(root);
-  motion.fadeTheme({copy:{style:{}} as HTMLElement,rect:{left:0,top:0,width:1280,height:800} as DOMRect,scrolls:[]},600);
+  motion.fadeTheme({copy:{style:{}} as HTMLElement,rect:{left:0,top:0,width:1280,height:800} as DOMRect,scrolls:[]});
   assert.equal(addedClass,'rise-theme-fade-layer');
   assert.deepEqual(capturedFrames,[{clipPath:'inset(0 0 0 0)'},{clipPath:'inset(100% 0 0 0)'}]);
-  assert.deepEqual(capturedOpts,{duration:600,easing:'cubic-bezier(0.22, 1, 0.36, 1)'});
+  assert.deepEqual(capturedOpts,{duration:900,easing:'cubic-bezier(0.22, 1, 0.36, 1)'});
   finish();await Promise.resolve();
   assert.equal(removed,true);
   motion.destroy();
+});
+test('nextTheme toggles to the opposite appearance on the first tap',()=>{
+  assert.equal(nextTheme('system',false),'dark');
+  assert.equal(nextTheme('system',true),'light');
+  assert.equal(nextTheme('light',false),'dark');
+  assert.equal(nextTheme('dark',true),'light');
 });

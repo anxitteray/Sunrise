@@ -9,7 +9,7 @@ import { growNativeTextarea } from './native-inputs';
 import { deviceTimezone, prepareReminder, validTimezone } from './reminders';
 import { renderReminder } from './reminder-editor';
 import { shareTask } from './share';
-import { SunriseMotion, MotionRequest } from './motion';
+import { SunriseMotion, MotionRequest, nextTheme } from './motion';
 import { dateSwipe } from './swipe';
 import { dateLabel } from './date-label';
 import { droppedNotePath } from './note-drop';
@@ -147,14 +147,14 @@ export class CalendarView extends ItemView {
   openWorkspace(page:'tasks'|'notes'|'focus',full=false):void {if(this.dirty()){new Notice('Save or close the current draft first.');return;}this.extension?.activate?.(page,full);this.render(false,{kind:'page'});}
   private cycleTheme():void {
     const snap=this.motion.capture(this.root);
-    const themes=['system','light','dark'] as const;
-    const next=themes[(themes.indexOf(this.plugin.settings.theme)+1)%3];
+    const hostIsDark=this.root.ownerDocument.body.classList.contains('theme-dark');
+    const next=nextTheme(this.plugin.settings.theme,hostIsDark);
     this.plugin.settings.theme=next;
     this.root.classList.remove('rise-theme-system','rise-theme-light','rise-theme-dark');
     this.root.classList.add('rise-theme-'+next);
     const themeBtn=this.root.querySelector<HTMLButtonElement>('[aria-label="Change appearance"]');
     if(themeBtn)themeBtn.title=`Appearance: ${next}. Click to switch.`;
-    this.motion.fadeTheme(snap,600);
+    this.motion.fadeTheme(snap,900);
     for(const leaf of this.app.workspace.getLeavesOfType(VIEW_TYPE))if(leaf.view instanceof CalendarView&&leaf.view!==this)leaf.view.syncThemeClass(next);
     void this.plugin.saveData(this.plugin.settings);
   }
