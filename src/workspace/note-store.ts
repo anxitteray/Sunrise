@@ -1,7 +1,7 @@
 import { App, TFile, normalizePath, parseYaml, stringifyYaml } from 'obsidian';
 import { splitEventDocument } from '../document';
 import { dateKey, eventFileName } from '../model';
-import { WorkspaceNote, NOTE_FIELDS, mergeNote, noteDocument, noteError } from './note-model';
+import { WorkspaceNote, NOTE_FIELDS, clampCoverPosition, mergeNote, noteDocument, noteError } from './note-model';
 import { renameWithLinks } from '../file-operations';
 import { noteTags } from './note-search';
 
@@ -30,7 +30,7 @@ export class NoteStore {
     const stamp=typeof data.sunrise_added==='string'?Date.parse(data.sunrise_added):NaN,pinnedStamp=typeof data.sunrise_pinned_at==='string'?Date.parse(data.sunrise_pinned_at):NaN;
     const origin=data.sunrise_source==='folder'?'folder':data.sunrise_source==='created'?'created':data.sunrise_note===true?'manual':this.watched(path)?'folder':'manual';
     const file=this.app.vault.getAbstractFileByPath(path),cache=file instanceof TFile?this.app.metadataCache?.getFileCache?.(file):null;
-    return {id:typeof data.sunrise_id==='string'?data.sunrise_id:path,path,title:typeof data.sunrise_title==='string'?data.sunrise_title:typeof data.title==='string'?data.title:path.split('/').pop()!.replace(/\.md$/i,''),body:document?document.notes:source,pinned:data.sunrise_pinned===true,pinnedAt:Number.isFinite(pinnedStamp)?pinnedStamp:undefined,archived:data.sunrise_archived===true,cover:typeof data.cover==='string'?data.cover:undefined,source,modified,added:Number.isFinite(stamp)?stamp:created,removed:data.sunrise_hidden===true||data.sunrise_note===false,origin,tags:noteTags(cache?.tags,cache?.frontmatter?.tags??data.tags)};
+    return {id:typeof data.sunrise_id==='string'?data.sunrise_id:path,path,title:typeof data.sunrise_title==='string'?data.sunrise_title:typeof data.title==='string'?data.title:path.split('/').pop()!.replace(/\.md$/i,''),body:document?document.notes:source,pinned:data.sunrise_pinned===true,pinnedAt:Number.isFinite(pinnedStamp)?pinnedStamp:undefined,archived:data.sunrise_archived===true,cover:typeof data.cover==='string'?data.cover:undefined,coverPosition:typeof data.sunrise_cover_position==='number'&&Number.isFinite(data.sunrise_cover_position)?clampCoverPosition(data.sunrise_cover_position):undefined,source,modified,added:Number.isFinite(stamp)?stamp:created,removed:data.sunrise_hidden===true||data.sunrise_note===false,origin,tags:noteTags(cache?.tags,cache?.frontmatter?.tags??data.tags)};
   }
   async list():Promise<WorkspaceNote[]> {
     const issues:string[]=[];

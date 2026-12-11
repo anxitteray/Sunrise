@@ -20,7 +20,7 @@ export class WorkspaceHost implements CalendarExtension {
   private tasks:TasksModule;
   private notes:NotesModule;
   private focus:FocusModule;
-  constructor(private plugin:CalendarPlugin){this.tasks=new TasksModule(plugin);this.notes=new NotesModule(plugin.app,new NoteStore(plugin.app,()=>noteSources(plugin)),()=>plugin.settings.theme);this.focus=new FocusModule(plugin);}
+  constructor(private plugin:CalendarPlugin){this.tasks=new TasksModule(plugin);this.notes=new NotesModule(plugin.app,new NoteStore(plugin.app,()=>noteSources(plugin)),()=>plugin.settings.theme,()=>plugin.settings.extensions?.noteFontSize==='large'?'large':'small',size=>{plugin.settings.extensions={...plugin.settings.extensions,noteFontSize:size};void plugin.saveSettings();});this.focus=new FocusModule(plugin);}
   private get options(){return moduleOptions(this.plugin);}
   private current():Page {return this.active==='tasks'&&!this.options.tasks||this.active==='notes'&&!this.options.notes?'calendar':this.active;}
   owns(file:TFile):boolean {return this.options.notes&&this.notes.store.owns(file);}

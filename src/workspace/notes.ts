@@ -2,7 +2,7 @@ import { App, Component, FuzzySuggestModal, MarkdownRenderer, MarkdownView, Menu
 import { dateKey } from '../model';
 import type { CalendarExtensionContext } from '../extensions';
 import { NoteStore } from './note-store';
-import { WorkspaceNote, noteError } from './note-model';
+import { WorkspaceNote, clampCoverPosition, noteError } from './note-model';
 import { action, compactSearch } from './ui';
 import { matchesNote } from './note-search';
 import { NoteImages, findObsidianDrawingCommand } from './note-images';
@@ -46,10 +46,10 @@ export class NotesModule {
   private editCaret=0;
   private images:NoteImages;
   private pickers=new Set<ImagePicker>();
-  constructor(private app:App,readonly store:NoteStore,private theme:()=>string=()=> 'system'){this.images=new NoteImages(app,store);}
+  constructor(private app:App,readonly store:NoteStore,private theme:()=>string=()=> 'system',private getFontSize:()=>'small'|'large'=()=>'small',private setFontSize:(size:'small'|'large')=>void=()=>{}){this.images=new NoteImages(app,store);}
   hasDraft():boolean {
-    if(!this.draft)return false;const draft=this.draft;if(draft.source===undefined)return !!(draft.title||draft.body);
-    try{const base=this.store.parse(draft.source,draft.path!);return (['title','body','pinned','pinnedAt','archived','cover'] as const).some(key=>base[key]!==draft[key]);}catch{return true;}
+    if(!this.draft)return false;const draft=this.draft;if(draft.source===undefined)return !!(draft.title||draft.body||draft.cover);
+    try{const base=this.store.parse(draft.source,draft.path!);return (['title','body','pinned','pinnedAt','archived','cover','coverPosition'] as const).some(key=>base[key]!==draft[key]);}catch{return true;}
   }
   editing():boolean {return this.draft!==null;}
   focusTitle():void {this.titleInput?.focus();}
@@ -102,7 +102,7 @@ export class NotesModule {
     };
     open.addEventListener('click',activate);
     open.addEventListener('keydown',event=>{if(event.target===open&&(event.key==='Enter'||event.key===' '))activate(event);});
-    const cover=this.images.cardCover(note);if(cover){const image=open.createEl('img',{cls:`rise-note-cover${cover.invert?' rise-image-invert':''}`,attr:{src:cover.src,alt:cover.alt,loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}});image.addEventListener('error',()=>{image.hidden=true;});}
+    const cover=this.images.cardCover(note);if(cover){const image=open.createEl('img',{cls:`rise-note-cover${cover.invert?' rise-image-invert':''}`,attr:{src:cover.src,alt:cover.alt,loading:'lazy',decoding:'async',referrerpolicy:'no-referrer'}});if(note.coverPosition!==undefined)image.style.objectPosition=`50% ${clampCoverPosition(note.coverPosition)}%`;image.addEventListener('error',()=>{image.hidden=true;});}
     const copy=open.createSpan({cls:'rise-note-card-copy'});copy.createSpan({text:note.title||'Untitled note'});
     const cardBody=withoutNoteImages(note.body).replace(/(^|\s)#[\p{L}\p{N}_/-]+/gu,'$1');if(cardBody.trim()){const preview=copy.createDiv({cls:'rise-note-card-preview markdown-rendered'});void MarkdownRenderer.render(this.app,cardBody,preview,note.path??'',this.markdownOwner());}
     if(note.tags?.length){const tags=card.createDiv({cls:'rise-note-tags'});for(const tag of note.tags.slice(0,3))action(tags,tag,()=>{this.query=tag;context.refresh();});if(note.tags.length>3)tags.createSpan({cls:'rise-note-tag-more',text:`+${note.tags.length-3}`});}
@@ -142,8 +142,58 @@ export class NotesModule {
   }
   private async addCover(files:readonly File[],context:CalendarExtensionContext):Promise<void> {
     if(!this.draft||!files.length)return;const draft=this.draft;this.busy=true;
-    try{const result=await this.images.add(files,draft);if(result.errors.length)new Notice(result.errors.join('\n'),9000);if(result.paths.length){draft.cover=result.paths[0];await this.store.save(draft);context.refresh();}}
+    try{const result=await this.images.add(files,draft);if(result.errors.length)new Notice(result.errors.join('\n'),9000);if(result.paths.length){draft.cover=result.paths[0];draft.coverPosition=50;if(draft.path)await this.store.save(draft);context.refresh();}}
     catch(error){new Notice(String(error));}finally{this.busy=false;}
+  }
+  private renderCover(fields:HTMLElement,draft:WorkspaceNote,context:CalendarExtensionContext):void {
+    const cover=this.images.cover(draft);if(!cover)return;
+    const wrap=fields.createDiv({cls:'rise-note-open-cover-wrap'});
+    const initialPos=draft.coverPosition!==undefined?clampCoverPosition(draft.coverPosition):50;
+    let livePos=initialPos,repositioning=false;
+    const image=wrap.createEl('img',{cls:`rise-note-open-cover${cover.invert?' rise-image-invert':''}`,attr:{src:cover.src,alt:cover.alt,draggable:'false'}});
+    image.style.objectPosition=`50% ${livePos}%`;
+    image.addEventListener('error',()=>{wrap.hidden=true;});
+    const controls=wrap.createDiv({cls:'rise-note-cover-controls'});
+    const hint=wrap.createDiv({cls:'rise-note-cover-hint',text:'Drag image to reposition'});
+    const drawControls=()=>{
+      controls.empty();
+      wrap.toggleClass('is-repositioning',repositioning);
+      if(repositioning){
+        action(controls,'Save position',()=>{
+          repositioning=false;draft.coverPosition=clampCoverPosition(livePos);
+          if(draft.path){void this.update(draft,context);}else{drawControls();}
+        },undefined,'rise-note-cover-btn is-primary');
+        action(controls,'Cancel',()=>{
+          repositioning=false;livePos=draft.coverPosition!==undefined?clampCoverPosition(draft.coverPosition):50;
+          image.style.objectPosition=`50% ${livePos}%`;drawControls();
+        },undefined,'rise-note-cover-btn');
+      }else{
+        action(controls,'Reposition',()=>{repositioning=true;drawControls();},undefined,'rise-note-cover-btn');
+        action(controls,'Remove cover',()=>{
+          draft.cover=undefined;draft.coverPosition=undefined;
+          if(draft.path){void this.update(draft,context);}else{context.refresh();}
+        },undefined,'rise-note-cover-btn');
+      }
+    };
+    drawControls();
+    let dragging=false,startY=0,startPos=livePos;
+    wrap.addEventListener('pointerdown',event=>{
+      if(!repositioning)return;
+      if((event.target as Element|null)?.closest('button'))return;
+      event.preventDefault();dragging=true;startY=event.clientY;startPos=livePos;
+      wrap.setPointerCapture?.(event.pointerId);
+    });
+    wrap.addEventListener('pointermove',event=>{
+      if(!dragging)return;
+      event.preventDefault();
+      const height=Math.max(120,wrap.clientHeight||240);
+      livePos=clampCoverPosition(startPos-((event.clientY-startY)/height)*100);
+      image.style.objectPosition=`50% ${livePos}%`;
+    });
+    const finishDrag=(event:PointerEvent)=>{if(!dragging)return;dragging=false;wrap.releasePointerCapture?.(event.pointerId);};
+    wrap.addEventListener('pointerup',finishDrag);
+    wrap.addEventListener('pointercancel',finishDrag);
+    void hint;
   }
   private async update(note:WorkspaceNote,context:CalendarExtensionContext):Promise<void> {
     if(this.busy)return;this.busy=true;try{await this.store.save(note);context.refresh();}catch(error){new Notice(String(error));}finally{this.busy=false;}
@@ -186,22 +236,23 @@ export class NotesModule {
     }
   }
   private renderEditor(parent:HTMLElement,context:CalendarExtensionContext):void {
-    const draft=this.draft!,form=parent.createEl('form',{cls:'rise-note-editor'});this.bodyInput=undefined;
-    const top=form.createDiv({cls:'rise-note-editor-top'});top.createSpan({text:draft.path?'Your note':'A new thought'});
+    const draft=this.draft!,large=this.getFontSize()==='large',form=parent.createEl('form',{cls:'rise-note-editor'+(large?' is-note-large':'')});this.bodyInput=undefined;
+    const top=form.createDiv({cls:'rise-note-editor-top'});
+    if(!this.preview)action(top,'Done',()=>{this.preview=true;context.refresh();},undefined,'rise-note-done-btn');
+    const sizeBtn=action(top,large?'Text size: Large (switch to Small)':'Text size: Small (switch to Large)',()=>{this.setFontSize(large?'small':'large');context.refresh();},'a-large-small',large?'is-active':'');
+    sizeBtn.setAttribute('aria-pressed',String(large));
     const pin=action(top,draft.pinned?'Unpin note':'Pin note',()=>{draft.pinned=!draft.pinned;draft.pinnedAt=draft.pinned?Date.now():undefined;pin.setAttribute('aria-pressed',String(draft.pinned));pin.title=draft.pinned?'Unpin note':'Pin note';pin.setAttribute('aria-label',pin.title);},'pin');pin.setAttribute('aria-pressed',String(draft.pinned));
-    if(draft.path&&this.preview)action(top,'Add cover',()=>{if(this.busy)return;const picker=new ImagePicker(top.ownerDocument,files=>this.addCover(files,context),()=>this.pickers.delete(picker),error=>new Notice(String(error)));this.pickers.add(picker);try{picker.open();}catch(error){new Notice(String(error));}});
-    if(draft.path&&this.preview)action(top,'Open note',()=>{void this.app.workspace.openLinkText(draft.path!,'',true);},'file-text');
+    action(top,draft.cover?'Change cover':'Add cover',()=>{if(this.busy)return;const picker=new ImagePicker(top.ownerDocument,files=>this.addCover(files,context),()=>this.pickers.delete(picker),error=>new Notice(String(error)));this.pickers.add(picker);try{picker.open();}catch(error){new Notice(String(error));}},'image');
+    if(Platform.isMobile)action(top,'Draw',()=>{void this.drawInObsidian(context);},'pen-tool');
+    if(draft.path)action(top,'Open note',()=>{void this.app.workspace.openLinkText(draft.path!,'',true);},'file-text');
     action(top,'Close note',()=>this.close(context),'x');
     const fields=form.createDiv({cls:'rise-note-scroll rise-editor-form'});
-    const title=fields.createEl('textarea',{cls:'rise-title-input',attr:{rows:'1',placeholder:'Title','aria-label':'Note title',autocomplete:'off'}});title.value=draft.title;this.titleInput=title;title.readOnly=this.preview;
-    const growTitle=()=>{const min=parent.closest('.rise-compact')?36:28;if(growNativeTextarea(title,min))return;title.style.height='auto';title.style.height=Math.max(min,title.scrollHeight)+'px';};
+    this.renderCover(fields,draft,context);
+    const title=fields.createEl('textarea',{cls:'rise-title-input rise-note-title-input',attr:{rows:'1',placeholder:'Untitled','aria-label':'Note title',autocomplete:'off'}});title.value=draft.title;this.titleInput=title;
+    const growTitle=()=>{const min=large?44:34;if(growNativeTextarea(title,min))return;title.style.height='auto';title.style.height=Math.max(min,title.scrollHeight)+'px';};
     let titleWidth=0;this.titleResize=new ResizeObserver(()=>{const width=fields.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}});this.titleResize.observe(fields);
     title.addEventListener('input',()=>{title.value=title.value.replace(/[\r\n]+/g,' ');draft.title=title.value;growTitle();});
     title.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();form.requestSubmit();}});growTitle();
-    const tabs=fields.createDiv({cls:'rise-workspace-tabs'});
-    if(!this.preview)action(tabs,'Done',()=>{this.preview=true;context.refresh();},undefined,'is-active');
-    action(tabs,'Add images',()=>{if(this.busy)return;const picker=new ImagePicker(tabs.ownerDocument,files=>this.addImages(files,context),()=>this.pickers.delete(picker),error=>new Notice(String(error)));this.pickers.add(picker);try{picker.open();}catch(error){new Notice(String(error));}},'image-plus');
-    if(Platform.isMobile)action(tabs,'Draw',()=>{void this.drawInObsidian(context);},'pen-tool');
     if(this.preview){
       if(draft.path){
         const owner=this.markdownOwner(),watchPath=draft.path;
@@ -214,9 +265,9 @@ export class NotesModule {
           });
         }));
       }
-      const cover=this.images.cover(draft);if(cover){const image=fields.createEl('img',{cls:`rise-note-open-cover${cover.invert?' rise-image-invert':''}`,attr:{src:cover.src,alt:cover.alt}});image.addEventListener('error',()=>image.hidden=true);}const preview=fields.createDiv({cls:'rise-note-preview markdown-rendered'});const body=draft.body||'*A little space for a thought.*';void MarkdownRenderer.render(this.app,body,preview,draft.path??'',this.markdownOwner());
+      const preview=fields.createDiv({cls:'rise-note-preview markdown-rendered'});const body=draft.body||'*A little space for a thought.*';void MarkdownRenderer.render(this.app,body,preview,draft.path??'',this.markdownOwner());
       preview.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest('a,input,button,img,textarea,select'))return;let caret=0;const doc=preview.ownerDocument,range=doc.caretRangeFromPoint?.(event.clientX,event.clientY);if(range){const before=range.cloneRange();before.selectNodeContents(preview);before.setEnd(range.startContainer,range.startOffset);caret=before.toString().length;}this.editCaret=caret;this.preview=false;context.refresh();window.setTimeout(()=>{const input=this.bodyInput;if(input){input.focus();const index=Math.min(markdownOffsetForPlainOffset(input.value,caret),input.value.length);input.setSelectionRange(index,index);}},30);});
-}
+    }
     else{const body=fields.createEl('textarea',{cls:'rise-note-body',attr:{placeholder:'Take a note… Markdown, [[links]] and images welcome.','aria-label':'Note text (Markdown)'}});this.bodyInput=body;body.value=draft.body;body.addEventListener('input',()=>{draft.body=body.value;});
       body.addEventListener('paste',event=>{const files=Array.from(event.clipboardData?.files??[]).filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();void this.addImages(files,context);}});
       body.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files')){event.preventDefault();body.addClass('is-drop-target');}});body.addEventListener('dragleave',()=>body.removeClass('is-drop-target'));
@@ -225,7 +276,7 @@ export class NotesModule {
     fields.addEventListener('click',event=>{
       if(this.preview){
         const target=event.target instanceof Element?event.target:null;
-        if(target?.closest('a,input,button,img,textarea,select,.rise-note-preview'))return;
+        if(target?.closest('a,input,button,img,textarea,select,.rise-note-preview,.rise-note-open-cover-wrap'))return;
         this.editCaret=draft.body.length;this.preview=false;context.refresh();
         window.setTimeout(()=>{const input=this.bodyInput;if(input){input.focus();const end=input.value.length;input.setSelectionRange(end,end);}},30);
       }else if(event.target===fields){this.preview=true;context.refresh();}

@@ -108,16 +108,14 @@ export class TasksModule {
     const selectedCal=this.filter.startsWith('cal:')?this.filter.slice(4):undefined;
     const pane=parent.createDiv({cls:'rise-tasks-page rise-workspace-page'});
     const controls=pane.createDiv({cls:'rise-workspace-controls'});
-    const views=controls.createDiv({cls:'rise-task-view-controls'});
-    const composer=views.createDiv({cls:'rise-task-sidebar-composer'});
-    this.renderComposer(composer,context);
-    const sortButton=action(views,'Sort tasks',()=>this.showSidebarSortMenu(sortButton),'arrow-up-down','rise-task-sort');
-    let updateList=()=>{};
-    compactSearch(views,'Find a task…',this.query,query=>{this.query=query;updateList();});
-    const picker=controls.createDiv({cls:'rise-task-picker'});
+    const filterBar=controls.createDiv({cls:'rise-task-filter-bar'});
+    const picker=filterBar.createDiv({cls:'rise-task-picker'});
     const select=picker.createEl('select',{attr:{'aria-label':'Task view'}});
-    for(const [id,label] of BOARD_FILTERS)select.createEl('option',{value:id,text:label});
-    select.createEl('option',{value:'all',text:'All lists'});
+    if(this.filter==='starred'||this.filter==='archive'){
+      const activeOpt=select.createEl('option',{value:this.filter,text:this.filter==='starred'?'Starred':'Archive'});
+      activeOpt.hidden=true;
+    }
+    select.createEl('option',{value:'all',text:'All'});
     if(calendars.length){
       const calGroup=select.createEl('optgroup',{attr:{label:'Calendar'}});
       for(const cal of calendars)calGroup.createEl('option',{value:'cal:'+cal.id,text:cal.name});
@@ -129,9 +127,30 @@ export class TasksModule {
       this.filter=select.value;
       if(this.filter.startsWith('list:')){this.quickList=this.filter.slice(5);this.quickCalendar='';}
       else if(this.filter.startsWith('cal:')){this.quickCalendar=this.filter.slice(4);}
+      else{this.quickList=lists[0]?.id||'';this.quickCalendar='';}
       context.refresh();
     });
     const chevron=picker.createSpan({cls:'rise-task-picker-chevron',attr:{'aria-hidden':'true'}});setIcon(chevron,'chevron-down');
+    const starFilter=action(filterBar,'Starred',()=>{
+      this.filter=this.filter==='starred'?'all':'starred';
+      this.quickList=lists[0]?.id||'';this.quickCalendar='';
+      context.refresh();
+    },'star','rise-task-filter-icon'+(this.filter==='starred'?' is-active':''));
+    starFilter.setAttribute('aria-pressed',String(this.filter==='starred'));
+    const archiveFilter=action(filterBar,'Archive',()=>{
+      this.filter=this.filter==='archive'?'all':'archive';
+      this.quickList=lists[0]?.id||'';this.quickCalendar='';
+      context.refresh();
+    },'archive','rise-task-filter-icon'+(this.filter==='archive'?' is-active':''));
+    archiveFilter.setAttribute('aria-pressed',String(this.filter==='archive'));
+    const views=controls.createDiv({cls:'rise-task-view-controls'+(this.filter==='archive'?' is-archive-only':'')});
+    if(this.filter!=='archive'){
+      const composer=views.createDiv({cls:'rise-task-sidebar-composer'});
+      this.renderComposer(composer,context);
+    }else{this.quickInput=undefined;}
+    const sortButton=action(views,'Sort tasks',()=>this.showSidebarSortMenu(sortButton),'arrow-up-down','rise-task-sort');
+    let updateList=()=>{};
+    compactSearch(views,'Find a task…',this.query,query=>{this.query=query;updateList();});
     const content=pane.createDiv({cls:'rise-workspace-list rise-task-list'});
     content.addEventListener('dragover',event=>{
       if(!event.dataTransfer?.types.includes('text/sunrise-task'))return;
@@ -732,7 +751,8 @@ export class TasksModule {
     const dateText=dateChip.createSpan({text:this.quickDate||'Local only'});
     const date=dateChip.createEl('input',{attr:{type:'date','aria-label':'Task date (optional)'}});date.value=this.quickDate;
     date.addEventListener('input',()=>{this.quickDate=date.value;dateText.textContent=date.value||'Local only';});
-    const list=details.createEl('select',{attr:{'aria-label':'Task list or calendar'}});
+    const listWrap=details.createDiv({cls:'rise-task-add-select'});
+    const list=listWrap.createEl('select',{attr:{'aria-label':'Task list or calendar'}});
     const allCals=this.activeCalendars(),visibleCals=this.syncVisibleCalendars();
     const calendars=allCals.filter(cal=>visibleCals.has(cal.id));
     if(calendars.length){
@@ -748,6 +768,7 @@ export class TasksModule {
       if(list.value.startsWith('cal:')){this.quickCalendar=list.value.slice(4);}
       else{this.quickCalendar='';this.quickList=list.value.slice(5);}
     });
+    const listChevron=listWrap.createSpan({cls:'rise-task-picker-chevron',attr:{'aria-hidden':'true'}});setIcon(listChevron,'chevron-down');
     form.addEventListener('focusin',()=>form.addClass('is-composing'));
     form.addEventListener('focusout',event=>{if(!form.contains(event.relatedTarget as Node))form.removeClass('is-composing');});
     form.addEventListener('submit',event=>{event.preventDefault();void this.add(context,add);});
@@ -791,9 +812,10 @@ export class TasksModule {
     if(this.busy)return;const parsed=taskTitle(this.quickTitle),title=(parsed.task?parsed.label:this.quickTitle).trim();
     if(!title||this.quickDate&&!validDate(this.quickDate)){new Notice('Add a task title and, optionally, a valid date.');return;}
     const order=Math.max(0,...context.events.filter(item=>taskTitle(item.title).task).map(item=>item.order??0))+1;
+    const targetList=this.quickList||this.plugin.settings.taskLists[0]?.id||'default';
     const targetCal=this.quickCalendar||this.plugin.settings.calendars[0]?.id||'personal';
     const taskDate=this.quickDate||(this.quickCalendar?dateKey(new Date()):'');
-    const task:CalendarEvent={id:crypto.randomUUID(),title:'['+(parsed.done?'x':' ')+'] '+title,date:taskDate,start:'09:00',end:'10:00',allDay:true,calendar:targetCal,list:this.quickList,starred:false,archived:false,created:new Date().toISOString(),location:'',notes:'',order};
+    const task:CalendarEvent={id:crypto.randomUUID(),title:'['+(parsed.done?'x':' ')+'] '+title,date:taskDate,start:'09:00',end:'10:00',allDay:true,calendar:targetCal,list:targetList,starred:this.filter==='starred',archived:false,created:new Date().toISOString(),location:'',notes:'',order};
     this.busy=true;button.disabled=true;
     try{if(await context.saveEvent(task)){this.quickTitle='';if(this.quickInput){this.quickInput.value='';this.focusAdd();}}}
     finally{this.busy=false;button.disabled=false;if(this.addButton)this.addButton.disabled=false;}

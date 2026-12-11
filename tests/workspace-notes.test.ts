@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { WorkspaceNote, mergeNote, noteDocument, noteError } from '../src/workspace/note-model';
+import { WorkspaceNote, clampCoverPosition, mergeNote, noteDocument, noteError } from '../src/workspace/note-model';
 import { splitEventDocument } from '../src/document';
 
 const note=(extra:Partial<WorkspaceNote>={}):WorkspaceNote=>({id:'note-id',path:'My note.md',title:'A thought',body:'[[Other note]] #tag\r\n    code  \r\n',pinned:false,archived:false,modified:0,...extra});
@@ -36,4 +36,18 @@ test('pin timestamps are stored as namespaced metadata and survive merge conflic
   assert.ok(saved.includes('sunrise_pinned_at: "2026-12-02T10:00:00.000Z"'));
   const base=note(),draft=note({pinned:true,pinnedAt:at}),latest=note({title:'Outside title'});
   assert.deepEqual(mergeNote(base,draft,latest),{...latest,pinned:true,pinnedAt:at});
+});
+test('cover position clamps to 0-100, persists in frontmatter without altering body, and merges cleanly',()=>{
+  assert.equal(clampCoverPosition(-15),0);
+  assert.equal(clampCoverPosition(142.6),100);
+  assert.equal(clampCoverPosition(34.7),35);
+  const body='Keep **exact** markdown.\n';
+  const saved=noteDocument(note({body,cover:'img/banner.jpg',coverPosition:28.4}),undefined);
+  assert.ok(saved.includes('cover: "img/banner.jpg"'));
+  assert.ok(saved.includes('sunrise_cover_position: 28'));
+  assert.equal(splitEventDocument(saved)?.body,'\n'+body);
+  const noCover=noteDocument(note({body,cover:undefined,coverPosition:28}),undefined);
+  assert.ok(!noCover.includes('sunrise_cover_position'));
+  const base=note({cover:'img/banner.jpg',coverPosition:50}),draft=note({cover:'img/banner.jpg',coverPosition:20}),latest=note({cover:'img/banner.jpg',coverPosition:50,title:'Edited externally'});
+  assert.deepEqual(mergeNote(base,draft,latest),{...latest,coverPosition:20});
 });
