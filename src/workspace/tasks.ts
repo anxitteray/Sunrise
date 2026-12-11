@@ -125,9 +125,9 @@ export class TasksModule {
     select.value=this.filter;
     select.addEventListener('change',()=>{
       this.filter=select.value;
-      if(this.filter.startsWith('list:')){this.quickList=this.filter.slice(5);this.quickCalendar='';}
-      else if(this.filter.startsWith('cal:')){this.quickCalendar=this.filter.slice(4);}
-      else{this.quickList=lists[0]?.id||'';this.quickCalendar='';}
+      if(this.filter.startsWith('list:')){this.quickList=this.filter.slice(5);}
+      else{this.quickList=lists[0]?.id||'';}
+      this.quickCalendar='';
       context.refresh();
     });
     const chevron=picker.createSpan({cls:'rise-task-picker-chevron',attr:{'aria-hidden':'true'}});setIcon(chevron,'chevron-down');
@@ -752,22 +752,12 @@ export class TasksModule {
     const date=dateChip.createEl('input',{attr:{type:'date','aria-label':'Task date (optional)'}});date.value=this.quickDate;
     date.addEventListener('input',()=>{this.quickDate=date.value;dateText.textContent=date.value||'Local only';});
     const listWrap=details.createDiv({cls:'rise-task-add-select'});
-    const list=listWrap.createEl('select',{attr:{'aria-label':'Task list or calendar'}});
-    const allCals=this.activeCalendars(),visibleCals=this.syncVisibleCalendars();
-    const calendars=allCals.filter(cal=>visibleCals.has(cal.id));
-    if(calendars.length){
-      const calGroup=list.createEl('optgroup',{attr:{label:'Calendar'}});
-      for(const cal of calendars)calGroup.createEl('option',{value:'cal:'+cal.id,text:cal.name});
-    }
-    const listGroup=list.createEl('optgroup',{attr:{label:'Tasks'}});
-    for(const item of this.plugin.settings.taskLists)listGroup.createEl('option',{value:'list:'+item.id,text:item.name});
+    const list=listWrap.createEl('select',{attr:{'aria-label':'Task list'}});
+    for(const item of this.plugin.settings.taskLists)list.createEl('option',{value:item.id,text:item.name});
     this.quickList=this.plugin.settings.taskLists.some(item=>item.id===this.quickList)?this.quickList:this.plugin.settings.taskLists[0].id;
-    if(this.quickCalendar&&!calendars.some(cal=>cal.id===this.quickCalendar))this.quickCalendar='';
-    list.value=this.quickCalendar?'cal:'+this.quickCalendar:'list:'+this.quickList;
-    list.addEventListener('change',()=>{
-      if(list.value.startsWith('cal:')){this.quickCalendar=list.value.slice(4);}
-      else{this.quickCalendar='';this.quickList=list.value.slice(5);}
-    });
+    this.quickCalendar='';
+    list.value=this.quickList;
+    list.addEventListener('change',()=>{this.quickCalendar='';this.quickList=list.value;});
     const listChevron=listWrap.createSpan({cls:'rise-task-picker-chevron',attr:{'aria-hidden':'true'}});setIcon(listChevron,'chevron-down');
     form.addEventListener('focusin',()=>form.addClass('is-composing'));
     form.addEventListener('focusout',event=>{if(!form.contains(event.relatedTarget as Node))form.removeClass('is-composing');});

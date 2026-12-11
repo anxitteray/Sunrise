@@ -733,6 +733,7 @@ export class CalendarView extends ItemView {
     updateTypeFields=()=>{
       if(showingTasks!==taskMode){showingTasks=taskMode;
         listLabel.hidden=!taskMode;
+        calLabel.hidden=editingTask&&!event.icsUid&&!event.path;
         if(taskMode){
           const lists=this.plugin.settings.taskLists;
           event.list=lists.some(item=>item.id===event.list)?event.list:lists[0].id;
