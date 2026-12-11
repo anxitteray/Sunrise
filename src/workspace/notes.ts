@@ -1,8 +1,9 @@
-import { App, Component, FuzzySuggestModal, MarkdownRenderer, MarkdownView, Menu, Modal, Notice, Platform, TFile } from 'obsidian';
+import { App, Component, FuzzySuggestModal, MarkdownRenderer, MarkdownView, Menu, Modal, Notice, Platform, setIcon, TFile } from 'obsidian';
 import { dateKey } from '../model';
 import type { CalendarExtensionContext } from '../extensions';
 import { NoteStore } from './note-store';
 import { WorkspaceNote, clampCoverPosition, noteError } from './note-model';
+import { ActiveFormats, FormatAction, NoteLiveEditor } from './note-editor';
 import { action, compactSearch } from './ui';
 import { matchesNote } from './note-search';
 import { NoteImages, findObsidianDrawingCommand } from './note-images';
@@ -42,7 +43,8 @@ export class NotesModule {
   private message='';
   private saveButton?:HTMLButtonElement;
   private errorEl?:HTMLElement;
-  private bodyInput?:HTMLTextAreaElement;
+  private bodyEditor?:NoteLiveEditor;
+  private cleanupFormatBar?:()=>void;
   private editCaret=0;
   private images:NoteImages;
   private pickers=new Set<ImagePicker>();
@@ -63,7 +65,7 @@ export class NotesModule {
     if(this.busy)return;const close=()=>{this.draft=null;this.message='';this.preview=false;context.refresh();};
     if(this.hasDraft())new DiscardNoteModal(this.app,close,this.theme()).open();else close();
   }
-  private clearPreview():void {this.generation++;this.previewOwner?.unload();this.previewOwner=undefined;this.titleResize?.disconnect();this.titleResize=undefined;}
+  private clearPreview():void {this.generation++;this.previewOwner?.unload();this.previewOwner=undefined;this.titleResize?.disconnect();this.titleResize=undefined;this.cleanupFormatBar?.();this.cleanupFormatBar=undefined;this.bodyEditor?.destroy();this.bodyEditor=undefined;}
   private markdownOwner():Component {if(!this.previewOwner){this.previewOwner=new Component();this.previewOwner.load();}return this.previewOwner;}
   destroy():void {this.clearPreview();for(const picker of this.pickers)picker.close();}
   render(parent:HTMLElement,context:CalendarExtensionContext):void {
@@ -126,16 +128,16 @@ export class NotesModule {
   }
   private async addImages(files:readonly File[],context:CalendarExtensionContext):Promise<void> {
     if(this.busy||!this.draft||!files.length)return;
-    const draft=this.draft,placeholder='<!-- Sunrise image '+crypto.randomUUID()+' -->',input=this.bodyInput?.isConnected?this.bodyInput:undefined;let insertion='';
+    const draft=this.draft,placeholder='<!-- Sunrise image '+crypto.randomUUID()+' -->',input=this.bodyEditor?.isConnected?this.bodyEditor:undefined;let insertion='';
     this.busy=true;if(this.saveButton)this.saveButton.disabled=true;
-    if(input){input.setRangeText('\n'+placeholder+'\n',input.selectionStart,input.selectionEnd,'end');draft.body=input.value;}
+    if(input){input.replaceRange('\n'+placeholder+'\n',input.selectionStart,input.selectionEnd,true);draft.body=input.value;}
     else draft.body+='\n'+placeholder+'\n';
     try{const result=await this.images.add(files,draft);insertion=result.links.join('\n');draft.body=draft.body.includes(placeholder)?draft.body.replace(placeholder,insertion):draft.body+'\n'+insertion;
       this.message=result.errors.join('\n');if(result.errors.length)new Notice(this.message,9000);
     }catch(error){draft.body=draft.body.replace(placeholder,'');this.message=String(error);new Notice(this.message);}
     finally{this.busy=false;if(this.saveButton)this.saveButton.disabled=false;
-      if(this.bodyInput?.isConnected&&this.draft===draft){const live=this.bodyInput,start=live.selectionStart,end=live.selectionEnd,index=live.value.indexOf(placeholder);
-        if(index>=0){live.setRangeText(insertion,index,index+placeholder.length,'preserve');draft.body=live.value;}else{live.value=draft.body;live.setSelectionRange(Math.min(start,live.value.length),Math.min(end,live.value.length));}
+      if(this.bodyEditor?.isConnected&&this.draft===draft){const live=this.bodyEditor,start=live.selectionStart,end=live.selectionEnd,index=live.value.indexOf(placeholder);
+        if(index>=0){live.replaceRange(insertion,index,index+placeholder.length);draft.body=live.value;}else{live.setValue(draft.body);live.setSelectionRange(Math.min(start,live.value.length),Math.min(end,live.value.length));}
       }
       if(this.errorEl)this.errorEl.textContent=this.message;if(this.preview)context.refresh();
     }
@@ -236,7 +238,7 @@ export class NotesModule {
     }
   }
   private renderEditor(parent:HTMLElement,context:CalendarExtensionContext):void {
-    const draft=this.draft!,large=this.getFontSize()==='large',form=parent.createEl('form',{cls:'rise-note-editor'+(large?' is-note-large':'')});this.bodyInput=undefined;
+    const draft=this.draft!,large=this.getFontSize()==='large',form=parent.createEl('form',{cls:'rise-note-editor'+(large?' is-note-large':'')});this.cleanupFormatBar?.();this.cleanupFormatBar=undefined;this.bodyEditor?.destroy();this.bodyEditor=undefined;
     const top=form.createDiv({cls:'rise-note-editor-top'});
     if(!this.preview)action(top,'Done',()=>{this.preview=true;context.refresh();},undefined,'rise-note-done-btn');
     const sizeBtn=action(top,large?'Text size: Large (switch to Small)':'Text size: Small (switch to Large)',()=>{this.setFontSize(large?'small':'large');context.refresh();},'a-large-small',large?'is-active':'');
@@ -266,48 +268,113 @@ export class NotesModule {
         }));
       }
       const preview=fields.createDiv({cls:'rise-note-preview markdown-rendered'});const body=draft.body||'*A little space for a thought.*';void MarkdownRenderer.render(this.app,body,preview,draft.path??'',this.markdownOwner());
-      preview.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest('a,input,button,img,textarea,select'))return;let caret=0;const doc=preview.ownerDocument,range=doc.caretRangeFromPoint?.(event.clientX,event.clientY);if(range){const before=range.cloneRange();before.selectNodeContents(preview);before.setEnd(range.startContainer,range.startOffset);caret=before.toString().length;}this.editCaret=caret;this.preview=false;context.refresh();window.setTimeout(()=>{const input=this.bodyInput;if(input){input.focus();const index=Math.min(markdownOffsetForPlainOffset(input.value,caret),input.value.length);input.setSelectionRange(index,index);}},30);});
+      preview.addEventListener('click',event=>{const target=event.target instanceof Element?event.target:null;if(target?.closest('a,input,button,img,textarea,select'))return;let caret=0;const doc=preview.ownerDocument,range=doc.caretRangeFromPoint?.(event.clientX,event.clientY);if(range){const before=range.cloneRange();before.selectNodeContents(preview);before.setEnd(range.startContainer,range.startOffset);caret=before.toString().length;}this.editCaret=caret;this.preview=false;context.refresh();window.setTimeout(()=>{const input=this.bodyEditor;if(input){input.focus();const index=Math.min(markdownOffsetForPlainOffset(input.value,caret),input.value.length);input.setSelectionRange(index,index);}},30);});
     }
-    else{const body=fields.createEl('textarea',{cls:'rise-note-body',attr:{placeholder:'Take a note… Markdown, [[links]] and images welcome.','aria-label':'Note text (Markdown)'}});this.bodyInput=body;body.value=draft.body;
-      const growBody=()=>{const min=Math.max(200,Math.round(fields.clientHeight*0.55));if(growNativeTextarea(body,min))return;body.style.height='auto';body.style.height=Math.max(min,body.scrollHeight)+'px';};
-      const revealCaret=()=>{
-        const host=body.closest<HTMLElement>('.rise-native-control')??body;
-        const pos=body.selectionStart??body.value.length;
-        const before=body.value.slice(0,pos);
-        const totalLines=Math.max(1,body.value.split('\n').length);
-        const caretLine=before.split('\n').length;
-        const css=getComputedStyle(body);
-        const lineHeight=parseFloat(css.lineHeight)||(large?26:20);
-        const approxY=host.offsetTop+Math.min(host.offsetHeight,Math.max(0,(caretLine-1)*lineHeight+lineHeight));
-        const ratioY=host.offsetTop+(pos/Math.max(1,body.value.length))*host.offsetHeight;
-        const caretY=totalLines>1?Math.max(approxY,ratioY*0.6+approxY*0.4):approxY;
-        const viewTop=fields.scrollTop,viewBottom=viewTop+fields.clientHeight;
-        const margin=Math.min(56,Math.max(28,lineHeight*2));
-        if(caretY+margin>viewBottom)fields.scrollTop=Math.max(0,caretY+margin-fields.clientHeight);
-        else if(caretY-lineHeight<viewTop)fields.scrollTop=Math.max(0,caretY-lineHeight-12);
+    else{
+      const isPhone=Platform.isMobile;
+      const bar=form.createDiv({cls:'rise-note-format-bar'+(isPhone?' is-phone':' is-floating'),attr:{role:'toolbar','aria-label':'Text formatting'}});
+      const buttons=new Map<FormatAction,HTMLButtonElement>();
+      const addFmt=(act:FormatAction,label:string,titleText:string,iconName?:string,extraCls?:string)=>{
+        const btn=bar.createEl('button',{cls:'rise-fmt-btn'+(extraCls?' '+extraCls:''),attr:{type:'button','aria-label':titleText,title:titleText}});
+        if(iconName)setIcon(btn,iconName);else btn.setText(label);
+        btn.addEventListener('pointerdown',event=>event.preventDefault());
+        btn.addEventListener('mousedown',event=>event.preventDefault());
+        btn.addEventListener('click',event=>{event.preventDefault();this.bodyEditor?.applyFormat(act);});
+        buttons.set(act,btn);
       };
-      body.addEventListener('input',()=>{draft.body=body.value;growBody();revealCaret();});
-      body.addEventListener('focus',()=>{growBody();window.setTimeout(revealCaret,120);});
-      body.addEventListener('keyup',revealCaret);
+      addFmt('h1','H1','Heading 1',undefined,'is-text');
+      addFmt('h2','H2','Heading 2',undefined,'is-text');
+      addFmt('normal','T','Normal text',undefined,'is-text is-normal');
+      bar.createDiv({cls:'rise-fmt-sep',attr:{'aria-hidden':'true'}});
+      addFmt('bold','B','Bold',undefined,'is-text is-bold');
+      addFmt('italic','I','Italic',undefined,'is-text is-italic');
+      addFmt('underline','U','Underline',undefined,'is-text is-underline');
+      addFmt('strike','S','Strikethrough',undefined,'is-text is-strike');
+      addFmt('clear','','Clear formatting','remove-formatting');
+      bar.createDiv({cls:'rise-fmt-sep',attr:{'aria-hidden':'true'}});
+      addFmt('bullet','','Bullet list','list');
+      addFmt('checkbox','','Checkbox','check-square');
+
+      const syncButtons=(fmt:ActiveFormats)=>{
+        const map:Array<[FormatAction,boolean]>=[['h1',fmt.h1],['h2',fmt.h2],['normal',fmt.normal],['bold',fmt.bold],['italic',fmt.italic],['underline',fmt.underline],['strike',fmt.strike],['bullet',fmt.bullet],['checkbox',fmt.checkbox]];
+        for(const [k,on] of map){const b=buttons.get(k);if(b){b.classList.toggle('is-active',on);b.setAttribute('aria-pressed',String(on));}}
+      };
+
+      let kbReserve=0;
+      const positionPhoneBar=()=>{
+        if(!isPhone)return;
+        const vv=window.visualViewport;
+        if(!vv){kbReserve=0;bar.style.transform='';return;}
+        const formRect=form.getBoundingClientRect();
+        const visibleBottom=vv.offsetTop+vv.height;
+        const overlap=Math.max(0,Math.round(formRect.bottom-visibleBottom));
+        kbReserve=overlap>60?overlap:0;
+        bar.style.transform=kbReserve?`translateY(-${kbReserve}px)`:'';
+      };
+      const positionFloatingBar=(hasSel:boolean,focused:boolean)=>{
+        if(isPhone)return;
+        if(!hasSel||!focused||!this.bodyEditor){bar.classList.remove('is-visible');return;}
+        const rect=this.bodyEditor.selectionRect();
+        if(!rect){bar.classList.remove('is-visible');return;}
+        const formRect=form.getBoundingClientRect();
+        bar.classList.add('is-visible');
+        const bw=bar.offsetWidth||280,bh=bar.offsetHeight||34;
+        const rawLeft=rect.left+rect.width/2-formRect.left-bw/2;
+        const left=Math.max(8,Math.min(Math.max(8,formRect.width-bw-8),rawLeft));
+        let top=rect.top-formRect.top-bh-8;
+        if(top<44)top=rect.bottom-formRect.top+8;
+        bar.style.left=Math.round(left)+'px';
+        bar.style.top=Math.round(top)+'px';
+      };
+
+      const bodyHost=fields.createDiv({cls:'rise-note-body-host'});
+      const editor=new NoteLiveEditor({
+        parent:bodyHost,
+        value:draft.body,
+        placeholderText:'Take a note… Markdown, [[links]] and images welcome.',
+        onChange:val=>{draft.body=val;},
+        onSelectionChange:({formats,hasSelection,focused})=>{
+          syncButtons(formats);
+          positionFloatingBar(hasSelection,focused);
+        },
+        onPasteFiles:files=>{void this.addImages(files,context);},
+        onDropFiles:files=>{void this.addImages(files,context);},
+        onCaretActivity:()=>{
+          positionPhoneBar();
+          if(editor.hasFocus)editor.revealCaret(fields,kbReserve+(isPhone?48:0));
+        }
+      });
+      this.bodyEditor=editor;
+      const onScroll=()=>{if(!isPhone&&bar.classList.contains('is-visible'))positionFloatingBar(editor.selectionStart!==editor.selectionEnd,editor.hasFocus);};
+      fields.addEventListener('scroll',onScroll,{passive:true});
+      const onVv=()=>{positionPhoneBar();if(editor.hasFocus)editor.revealCaret(fields,kbReserve+(isPhone?48:0));};
+      if(isPhone&&window.visualViewport){
+        window.visualViewport.addEventListener('resize',onVv);
+        window.visualViewport.addEventListener('scroll',onVv);
+      }
+      this.cleanupFormatBar=()=>{
+        fields.removeEventListener('scroll',onScroll);
+        if(isPhone&&window.visualViewport){
+          window.visualViewport.removeEventListener('resize',onVv);
+          window.visualViewport.removeEventListener('scroll',onVv);
+        }
+      };
       const prevResize=this.titleResize;
-      this.titleResize=new ResizeObserver(()=>{const width=fields.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}growBody();if(fields.ownerDocument.activeElement===body)revealCaret();});
+      this.titleResize=new ResizeObserver(()=>{const width=fields.clientWidth;if(width!==titleWidth){titleWidth=width;growTitle();}positionPhoneBar();if(editor.hasFocus)editor.revealCaret(fields,kbReserve+(isPhone?48:0));});
       prevResize?.disconnect();
       this.titleResize.observe(fields);
-      growBody();
-      window.requestAnimationFrame(()=>{if(body.isConnected)growBody();});
-      body.addEventListener('paste',event=>{const files=Array.from(event.clipboardData?.files??[]).filter(file=>file.type.startsWith('image/'));if(files.length){event.preventDefault();void this.addImages(files,context);}});
-      body.addEventListener('dragover',event=>{if(event.dataTransfer?.types.includes('Files')){event.preventDefault();body.addClass('is-drop-target');}});body.addEventListener('dragleave',()=>body.removeClass('is-drop-target'));
-      body.addEventListener('drop',event=>{body.removeClass('is-drop-target');const files=Array.from(event.dataTransfer?.files??[]);if(files.length){event.preventDefault();event.stopPropagation();void this.addImages(files,context);}});
     }
     fields.addEventListener('click',event=>{
       if(this.preview){
         const target=event.target instanceof Element?event.target:null;
         if(target?.closest('a,input,button,img,textarea,select,.rise-note-preview,.rise-note-open-cover-wrap'))return;
         this.editCaret=draft.body.length;this.preview=false;context.refresh();
-        window.setTimeout(()=>{const input=this.bodyInput;if(input){input.focus();const end=input.value.length;input.setSelectionRange(end,end);}},30);
+        window.setTimeout(()=>{const input=this.bodyEditor;if(input){input.focus();const end=input.value.length;input.setSelectionRange(end,end);}},30);
       }else if(event.target===fields){this.preview=true;context.refresh();}
     });
     const error=fields.createDiv({cls:'rise-form-error',text:this.message,attr:{role:'alert'}});this.errorEl=error;
+    const phoneBar=form.querySelector('.rise-note-format-bar.is-phone');
+    if(phoneBar)form.appendChild(phoneBar);
     const footer=form.createDiv({cls:'rise-note-footer'});
     action(footer,'Cancel',()=>this.close(context),undefined,'rise-note-cancel');
     const save=action(footer,'Save note',()=>{},undefined,'rise-primary');this.saveButton=save;save.type='submit';save.disabled=this.busy;
