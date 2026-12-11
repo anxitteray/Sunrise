@@ -390,6 +390,9 @@ export class NoteLiveEditor {
       doc:options.value,
       extensions:[
         EditorView.lineWrapping,
+        EditorView.theme({
+          '&, .cm-scroller, .cm-content, .cm-line':{fontFamily:'var(--sunrise-font, var(--font-text, inherit))'}
+        }),
         placeholder(options.placeholderText),
         livePreviewPlugin,
         keymap.of([
