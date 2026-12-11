@@ -364,20 +364,28 @@ export class NotesModule {
       prevResize?.disconnect();
       this.titleResize.observe(fields);
     }
+    let downX=0,downY=0,dragged=false;
+    fields.addEventListener('pointerdown',event=>{downX=event.clientX;downY=event.clientY;dragged=false;});
+    fields.addEventListener('pointermove',event=>{if(!dragged&&Math.hypot(event.clientX-downX,event.clientY-downY)>=6)dragged=true;});
     fields.addEventListener('click',event=>{
       if(this.preview){
         const target=event.target instanceof Element?event.target:null;
         if(target?.closest('a,input,button,img,textarea,select,.rise-note-preview,.rise-note-open-cover-wrap'))return;
         this.editCaret=draft.body.length;this.preview=false;context.refresh();
         window.setTimeout(()=>{const input=this.bodyEditor;if(input){input.focus();const end=input.value.length;input.setSelectionRange(end,end);}},30);
-      }else if(event.target===fields){this.preview=true;context.refresh();}
+      }else if(event.target===fields&&!dragged){
+        const sel=fields.ownerDocument.getSelection();
+        const hasEdSel=!!this.bodyEditor&&this.bodyEditor.selectionStart!==this.bodyEditor.selectionEnd;
+        if((sel&&!sel.isCollapsed)||hasEdSel)return;
+        this.preview=true;context.refresh();
+      }
     });
     const error=fields.createDiv({cls:'rise-form-error',text:this.message,attr:{role:'alert'}});this.errorEl=error;
     const phoneBar=form.querySelector('.rise-note-format-bar.is-phone');
     if(phoneBar)form.appendChild(phoneBar);
     const footer=form.createDiv({cls:'rise-note-footer'});
-    action(footer,'Cancel',()=>this.close(context),undefined,'rise-note-cancel');
     const save=action(footer,'Save note',()=>{},undefined,'rise-primary');this.saveButton=save;save.type='submit';save.disabled=this.busy;
+    action(footer,'Cancel',()=>this.close(context),undefined,'rise-note-cancel');
     form.addEventListener('submit',event=>{event.preventDefault();if(this.busy)return;const problem=noteError(draft);if(problem){error.textContent=problem;return;}
       this.busy=true;save.disabled=true;void this.store.save(draft).then(()=>{this.draft=null;this.message='';this.preview=false;context.refresh();}).catch(reason=>{this.message=reason instanceof Error?reason.message:String(reason);if(this.errorEl)this.errorEl.textContent=this.message;}).finally(()=>{this.busy=false;save.disabled=false;if(this.saveButton)this.saveButton.disabled=false;});
     });

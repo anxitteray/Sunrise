@@ -10,6 +10,7 @@ import {
   parseLiveLine,
   toggleInline
 } from '../src/workspace/note-editor';
+import { wrapCanvasText } from '../src/workspace/tasks-capture';
 
 test('applyHeading toggles H1, H2, and Normal text cleanly while preserving text',()=>{
   const h1=applyHeading('Hello world',0,0,1);
@@ -104,4 +105,10 @@ test('handleBackspaceListPrefix removes bullet, checkbox, and heading prefixes o
   assert.equal(handleBackspaceListPrefix('- [ ] task',6)?.doc,'task');
   assert.equal(handleBackspaceListPrefix('## Heading',3)?.doc,'Heading');
   assert.equal(handleBackspaceListPrefix('* item',4),null);
+});
+
+test('wrapCanvasText wraps English and CJK lines within maxWidth for long board capture',()=>{
+  const measure=(s:string)=>[...s].length*10;
+  assert.deepEqual(wrapCanvasText(measure,'Buy milk and eggs today',100),['Buy milk','and eggs','today']);
+  assert.deepEqual(wrapCanvasText(measure,'今晚買牛奶同麵包返屋企',50),['今晚買牛奶','同麵包返屋','企']);
 });

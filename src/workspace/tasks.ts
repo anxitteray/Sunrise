@@ -1,4 +1,4 @@
-import { Menu, Modal, Notice, Setting, setIcon } from 'obsidian';
+import { Menu, Modal, Notice, Platform, Setting, setIcon } from 'obsidian';
 import type CalendarPlugin from '../calendar-plugin';
 import { CalendarExtensionContext } from '../extensions';
 import { CalendarDefinition, CalendarEvent, dateKey, dayDistance, taskTitle, toggleTitle, validDate } from '../model';
@@ -10,6 +10,7 @@ import { shareTask } from '../share';
 import { prepareNativeInput } from '../native-inputs';
 import { holdGesture, clearDragGhosts, DragAutoScroll, installHorizontalPan, resolveSiblingInsertAnchor } from '../gestures';
 import { renameWithLinks } from '../file-operations';
+import { printBoardCapture, saveBoardCapturePng } from './tasks-capture';
 
 type BoardSort='custom'|'date'|'starred'|'title';
 type SidebarSort='custom'|'date-desc'|'date-asc';
@@ -224,11 +225,13 @@ export class TasksModule {
     }
     await context.saveEvent({...task,order});
   }
+  private boardEl?:HTMLElement;
   private renderBoard(parent:HTMLElement,context:CalendarExtensionContext):void {
     if(this.filter!=='starred'&&this.filter!=='archive')this.filter='all';
     const pane=parent.createDiv({cls:'rise-tasks-page rise-workspace-page rise-tasks-board-page'});
     let updateList=()=>{};
     const content=pane.createDiv({cls:'rise-task-board'});
+    this.boardEl=content;
     this.installBoardPan(content);
     const render=()=>{
       content.empty();
@@ -247,6 +250,19 @@ export class TasksModule {
   }
   renderBoardSearch(parent:HTMLElement):void {
     compactSearch(parent,'Find a task…',this.query,query=>{this.query=query;this.refreshBoardSearch();});
+    const capBtn=action(parent,'Capture full board',()=>{
+      const board=this.boardEl?.isConnected?this.boardEl:parent.closest('.rise-app')?.querySelector<HTMLElement>('.rise-task-board')??undefined;
+      const root=parent.closest<HTMLElement>('.rise-app')??parent;
+      if(!board){new Notice('Open full Tasks board first.');return;}
+      const notify=(msg:string)=>new Notice(msg);
+      if(Platform.isMobile){void saveBoardCapturePng(this.plugin.app,board,root,true,notify);return;}
+      const menu=new Menu();
+      menu.addItem(item=>item.setTitle('Save full image (PNG)').setIcon('camera').onClick(()=>{void saveBoardCapturePng(this.plugin.app,board,root,false,notify);}));
+      menu.addItem(item=>item.setTitle('Print…').setIcon('printer').onClick(()=>{printBoardCapture(board,root,notify);}));
+      const rect=capBtn.getBoundingClientRect();
+      menu.showAtPosition({x:rect.left,y:rect.bottom+4});
+    },'camera');
+    capBtn.title=Platform.isMobile?'Save full board image':'Capture or print full board';
   }
   private renderSmartColumn(parent:HTMLElement,context:CalendarExtensionContext):void {
     const [id,label]=BOARD_FILTERS.find(([filter])=>filter===this.filter)!;

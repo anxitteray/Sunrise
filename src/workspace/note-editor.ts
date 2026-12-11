@@ -396,6 +396,7 @@ export class NoteLiveEditor {
       doc:options.value,
       extensions:[
         EditorView.lineWrapping,
+        EditorView.editorAttributes.of({class:'rise-note-cm'}),
         EditorView.theme({
           '&, .cm-scroller, .cm-content, .cm-line':{fontFamily:'var(--sunrise-font, var(--font-text, inherit))'}
         }),
@@ -469,7 +470,6 @@ export class NoteLiveEditor {
     });
     this.view=new EditorView({state,parent:options.parent});
     this.dom=this.view.dom;
-    this.dom.classList.add('rise-note-cm');
   }
 
   get isConnected():boolean {return this.dom.isConnected;}
