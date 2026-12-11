@@ -5,6 +5,7 @@ import {
   applyHeading,
   applyList,
   clearFormatting,
+  handleBackspaceListPrefix,
   handleEnterListContinuation,
   parseLiveLine,
   toggleInline
@@ -95,4 +96,12 @@ test('handleEnterListContinuation continues bullets/checkboxes and exits empty i
   assert.equal(nextBullet?.doc,'* First\n* ');
   const exitBullet=handleEnterListContinuation('- ',2);
   assert.equal(exitBullet?.doc,'');
+});
+
+test('handleBackspaceListPrefix removes bullet, checkbox, and heading prefixes on a single backspace',()=>{
+  assert.equal(handleBackspaceListPrefix('* ',2)?.doc,'');
+  assert.equal(handleBackspaceListPrefix('- item',2)?.doc,'item');
+  assert.equal(handleBackspaceListPrefix('- [ ] task',6)?.doc,'task');
+  assert.equal(handleBackspaceListPrefix('## Heading',3)?.doc,'Heading');
+  assert.equal(handleBackspaceListPrefix('* item',4),null);
 });

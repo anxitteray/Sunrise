@@ -153,6 +153,18 @@ export function clearFormatting(doc:string,from:number,to:number):TextEditResult
   return {doc:nextDoc,from:lineCleaned.from,to:lineCleaned.from+cleaned.length};
 }
 
+export function handleBackspaceListPrefix(doc:string,pos:number):TextEditResult|null {
+  const lineStart=doc.lastIndexOf('\n',Math.max(0,pos-1))+1;
+  const lineEndIdx=doc.indexOf('\n',pos);
+  const lineEnd=lineEndIdx<0?doc.length:lineEndIdx;
+  const line=doc.slice(lineStart,lineEnd);
+  const parsed=parseLiveLine(line);
+  if(!parsed.block||parsed.prefixLen<=0)return null;
+  if(pos!==lineStart+parsed.prefixLen)return null;
+  const nextDoc=doc.slice(0,lineStart)+doc.slice(lineStart+parsed.prefixLen);
+  return {doc:nextDoc,from:lineStart,to:lineStart};
+}
+
 export function handleEnterListContinuation(doc:string,pos:number):TextEditResult|null {
   const lineStart=doc.lastIndexOf('\n',Math.max(0,pos-1))+1;
   const lineEndIdx=doc.indexOf('\n',pos);
@@ -313,12 +325,12 @@ function buildLiveDecorations(view:EditorView):DecorationSet {
         if(parsed.block==='h1'){
           items.push({from:line.from,to:line.from,deco:H1_LINE});
           const pEnd=line.from+parsed.prefixLen;
-          if(selectionOverlaps(state,line.from,pEnd))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
+          if(selectionOverlaps(state,line.from,pEnd-1))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
           else items.push({from:line.from,to:pEnd,deco:HIDE_MARK});
         }else if(parsed.block==='h2'){
           items.push({from:line.from,to:line.from,deco:H2_LINE});
           const pEnd=line.from+parsed.prefixLen;
-          if(selectionOverlaps(state,line.from,pEnd))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
+          if(selectionOverlaps(state,line.from,pEnd-1))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
           else items.push({from:line.from,to:pEnd,deco:HIDE_MARK});
         }else if(parsed.block==='checkbox'){
           if(parsed.checked)items.push({from:line.from,to:line.from,deco:DONE_LINE});
@@ -334,15 +346,9 @@ function buildLiveDecorations(view:EditorView):DecorationSet {
         for(const tok of parsed.inlines){
           const absFrom=line.from+tok.from,absTo=line.from+tok.to;
           const cFrom=line.from+tok.contentFrom,cTo=line.from+tok.contentTo;
-          const active=selectionOverlaps(state,absFrom,absTo);
           items.push({from:cFrom,to:cTo,deco:INLINE_MARK[tok.kind]});
-          if(active){
-            items.push({from:absFrom,to:cFrom,deco:SYNTAX_MARK});
-            items.push({from:cTo,to:absTo,deco:SYNTAX_MARK});
-          }else{
-            items.push({from:absFrom,to:cFrom,deco:HIDE_MARK});
-            items.push({from:cTo,to:absTo,deco:HIDE_MARK});
-          }
+          items.push({from:absFrom,to:cFrom,deco:HIDE_MARK});
+          items.push({from:cTo,to:absTo,deco:HIDE_MARK});
         }
       }
       pos=line.to+1;
@@ -400,6 +406,14 @@ export class NoteLiveEditor {
           {key:'Mod-i',run:()=>runFormat('italic')},
           {key:'Mod-u',run:()=>runFormat('underline')},
           {key:'Mod-Shift-x',run:()=>runFormat('strike')},
+          {key:'Backspace',run:view=>{
+            const sel=view.state.selection.main;
+            if(!sel.empty)return false;
+            const res=handleBackspaceListPrefix(view.state.doc.toString(),sel.head);
+            if(!res)return false;
+            view.dispatch({changes:{from:0,to:view.state.doc.length,insert:res.doc},selection:EditorSelection.cursor(res.from)});
+            return true;
+          }},
           {key:'Enter',run:view=>{
             const sel=view.state.selection.main;
             if(!sel.empty)return false;
@@ -423,6 +437,16 @@ export class NoteLiveEditor {
           }
         }),
         EditorView.domEventHandlers({
+          beforeinput:(event,view)=>{
+            if(event.inputType!=='deleteContentBackward')return false;
+            const sel=view.state.selection.main;
+            if(!sel.empty)return false;
+            const res=handleBackspaceListPrefix(view.state.doc.toString(),sel.head);
+            if(!res)return false;
+            event.preventDefault();
+            view.dispatch({changes:{from:0,to:view.state.doc.length,insert:res.doc},selection:EditorSelection.cursor(res.from)});
+            return true;
+          },
           paste:(event)=>{
             const files=Array.from(event.clipboardData?.files??[]).filter(file=>file.type.startsWith('image/'));
             if(files.length){event.preventDefault();options.onPasteFiles(files);return true;}
