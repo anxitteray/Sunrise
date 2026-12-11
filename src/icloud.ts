@@ -1,7 +1,7 @@
 import { requestUrl } from 'obsidian';
 import { CalendarEvent } from './model';
 import { ICloudAccount, ICloudCalendar, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveICloudUrl, shouldStayLocal } from './icloud-core';
-export { targetICloudCalendar, shouldStayLocal, iCloudEventHash, maskAppleId, mapAppleColorToSunrise, iCloudCalendarKey, resolveICloudUrl, isICloudCalendarHidden, resolveFocusICloudCalendar } from './icloud-core';
+export { targetICloudCalendar, shouldStayLocal, iCloudEventHash, maskAppleId, mapAppleColorToSunrise, iCloudCalendarKey, resolveICloudUrl, isICloudCalendarHidden, resolveFocusICloudCalendar, normalizedEventUid, eventContentSignature, dedupeEventsByUid } from './icloud-core';
 export type { ICloudAccount, ICloudCalendar } from './icloud-core';
 import { exportIcs, eventUid, parseIcs, patchIcs } from './ics';
 

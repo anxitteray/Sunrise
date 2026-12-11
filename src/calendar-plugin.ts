@@ -12,7 +12,7 @@ import { installNativeInputs } from './native-inputs';
 import { installTooltips } from './tooltips';
 import { SunriseSearchIndex } from './search-index';
 import { eventUid } from './ics';
-import { ICloudAccount, ICloudCalendar, createICloudCalendar, deleteICloudEvent, discoverICloudCalendars, fetchICloudEvents, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, mapAppleColorToSunrise, probeICloudCalendar, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, withPushMap } from './icloud';
+import { ICloudAccount, ICloudCalendar, createICloudCalendar, dedupeEventsByUid, deleteICloudEvent, discoverICloudCalendars, eventContentSignature, fetchICloudEvents, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, mapAppleColorToSunrise, normalizedEventUid, probeICloudCalendar, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, withPushMap } from './icloud';
 import { renameWithLinks } from './file-operations';
 
 export interface CalendarSettings { folder: string; theme: 'system'|'light'|'dark'; monday: boolean; hour24: boolean;calendars:CalendarDefinition[];taskLists:TaskListDefinition[];reminderTime?:string;reminderTimezone?:string;secondTimezone?:string;font?:SunriseFont;storageVersion?:number;icloud?:ICloudAccount;extensions?:Record<string,unknown>;mobileDefaultView?:'calendar'|'tasks'|'notes';openOnStartup?:boolean }
@@ -242,6 +242,10 @@ export default class CalendarPlugin extends Plugin {
     }
     href=pushed.href;
     this.icloudRawIcs.set(iCloudCalendarKey(href),pushed.rawIcs);
+    if(!event.icsUid&&event.path){
+      event.icsUid=eventUid(event);
+      try{await this.savePulledEvent(event);}catch{/* best-effort local UID persist */}
+    }
     map[event.id]={href,updated:new Date().toISOString()};if(!sharedMap){this.settings.extensions=withPushMap(this.settings.extensions,map);await this.saveData(this.settings);}
   }
   async focusSave(event:CalendarEvent):Promise<void> {this.suppressICloudPush=true;try{await this.store.save(event);}finally{this.suppressICloudPush=false;}}
@@ -429,10 +433,13 @@ export default class CalendarPlugin extends Plugin {
       try{discovered=await this.testICloud();refreshed=true;}
       catch(error){if(!discovered.length)throw error;}
     }
-    const events=await this.store.list(),map=pushMap(this.settings.extensions),beforeCalendars=JSON.stringify(this.settings.calendars),beforeMap=JSON.stringify(map),seenHrefs=new Set<string>(),syncTime=new Date().toISOString(),focusDeletes=new Set((Array.isArray(this.settings.extensions?.focusPendingOps)?this.settings.extensions.focusPendingOps:[]).filter(item=>item&&typeof item==='object'&&(item as {kind?:string}).kind==='delete').map(item=>String((item as {id?:string}).id||'')));let changed=false;
-    const byUid=new Map<string,CalendarEvent>();for(const event of events)byUid.set(event.icsUid||event.id+'@sunrise.local',event);
+    const rawEvents=await this.store.list(),map=pushMap(this.settings.extensions),beforeCalendars=JSON.stringify(this.settings.calendars),beforeMap=JSON.stringify(map),seenHrefs=new Set<string>(),syncTime=new Date().toISOString(),focusDeletes=new Set((Array.isArray(this.settings.extensions?.focusPendingOps)?this.settings.extensions.focusPendingOps:[]).filter(item=>item&&typeof item==='object'&&(item as {kind?:string}).kind==='delete').map(item=>String((item as {id?:string}).id||'')));let changed=false;
+    const {unique:events,duplicates}=dedupeEventsByUid(rawEvents,new Set(Object.keys(map)));
+    const byUid=new Map<string,CalendarEvent>();for(const event of events)byUid.set(normalizedEventUid(event),event);
+    const bySig=new Map<string,CalendarEvent>();for(const event of events)if(!event.icsUid)bySig.set(eventContentSignature(event),event);
     this.suppressVaultRefresh=true;
     try{
+    for(const dup of duplicates){try{await this.removePulledEvent(dup);delete map[dup.id];changed=true;}catch{/* ignore */}}
     if(refreshed&&discovered.length){
       const byKey=new Map(discovered.map(item=>[iCloudCalendarKey(item.href),item]));
       const nextSelected:string[]=[];
@@ -493,12 +500,14 @@ export default class CalendarPlugin extends Plugin {
         seenHrefs.add(itemKey);
         if(item.rawIcs)this.icloudRawIcs.set(itemKey,item.rawIcs);
         const remote=item.events[0];if(!remote)continue;
-        const uid=eventUid(remote),existingEntry=Object.entries(map).find(([,entry])=>iCloudCalendarKey(entry.href)===itemKey),local=byUid.get(uid)||events.find(event=>event.id===existingEntry?.[0]);
+        const uid=normalizedEventUid(remote),existingEntry=Object.entries(map).find(([,entry])=>iCloudCalendarKey(entry.href)===itemKey),sigKey=eventContentSignature({...remote,calendar:calId}),local=byUid.get(uid)||events.find(event=>event.id===existingEntry?.[0])||bySig.get(sigKey);
         if(existingEntry&&focusDeletes.has(existingEntry[0]))continue;
         if(!local){
           remote.id=crypto.randomUUID();remote.calendar=calId;
           await this.savePulledEvent(remote);events.push(remote);byUid.set(uid,remote);map[remote.id]={href:item.href,updated:syncTime};changed=true;continue;
         }
+        bySig.delete(sigKey);
+        byUid.set(uid,local);
         remote.id=local.id;remote.path=local.path;remote.source=local.source;remote.calendar=calId;
         for(const key of ['list','starred','archived','created','order','taskDone'] as const)Object.assign(remote,{[key]:local[key]});
         const entry=map[local.id];if(entry)entry.href=item.href;else map[local.id]={href:item.href,updated:syncTime};

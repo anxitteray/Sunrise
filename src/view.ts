@@ -499,9 +499,10 @@ export class CalendarView extends ItemView {
       for(const day of weekDays){const key=dateKey(day);
       const cell=week.createDiv({cls:`rise-month-cell${day.getMonth()!==this.anchor.getMonth()?' is-outside':''}${key===dateKey(new Date())?' is-today':''}${key===dateKey(this.anchor)?' is-picked':''}${day.getDay()%6===0?' is-weekend':''}`,attr:{'data-date':key}});
       const head=cell.createDiv({cls:'rise-month-cell-head'});
-      const date=dateNumberButton(head,String(day.getDate()),()=>{this.anchor=day;this.month=day;if(!this.compact)this.mode='three';this.render();},'rise-month-date');date.setAttribute('aria-label',`${this.compact?'Select':'Open day'} ${dateLabel(day,{dateStyle:'full'})}`);
+      const openDay=()=>{this.anchor=day;this.month=day;this.mode='day';this.render(true);};
+      const date=dateNumberButton(head,String(day.getDate()),openDay,'rise-month-date');date.setAttribute('aria-label',`Open ${dateLabel(day,{dateStyle:'full'})} in 1 Day view`);
       button(head,`Add event on ${key}`,()=>this.newEvent(day),'rise-month-add rise-icon','plus');
-      cell.addEventListener('click',e=>{if(e.target!==cell)return;if(this.compact){this.anchor=day;this.month=day;this.render();}else this.newEvent(day);});
+      cell.addEventListener('click',e=>{if(e.target!==cell&&e.target!==head)return;openDay();});
       this.dateDropTarget(cell,day);
       const overflow=spans.filter(span=>span.row>=limit&&span.start<=keys.indexOf(key)&&span.end>=keys.indexOf(key)).length;
       if(overflow)button(cell,`+${overflow} more`,()=>{this.anchor=day;this.mode='agenda';this.render(true);},'rise-month-more');

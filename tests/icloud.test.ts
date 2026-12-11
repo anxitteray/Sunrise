@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, mapAppleColorToSunrise, maskAppleId, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, xmlTagValues } from '../src/icloud-core';
+import { dedupeEventsByUid, iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, mapAppleColorToSunrise, maskAppleId, normalizedEventUid, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, xmlTagValues } from '../src/icloud-core';
+import { exportIcs, parseIcs, patchIcs } from '../src/ics';
+import { isTaskDone, toggleEventTask } from '../src/model';
 
 test('Apple calendar-color parses from CalDAV PROPFIND and maps to nearest Sunrise palette color',()=>{
  const xml=`<?xml version="1.0" encoding="UTF-8"?>
@@ -174,4 +176,31 @@ test('resolveFocusICloudCalendar preselects Apple Focus when present, matches ch
  assert.equal(resolveFocusICloudCalendar([agenda,work],'https://p42-caldav.icloud.com:443/123/calendars/5F3A')?.href,agenda.href);
  // Explicitly set to '' ("None (local only)") disables iCloud push even when Apple Focus exists
  assert.equal(resolveFocusICloudCalendar([agenda,focus],''),undefined);
+});
+test('Calendar Task titles with [ ] round-trip through ICS unchanged and ticking never renames title to Task/Done',()=>{
+ const base={id:'evt-1',title:'[ ] Buy milk',date:'2026-12-11',start:'10:00',end:'11:00',allDay:false,calendar:'home',location:'',notes:'',icsUid:'APPLE-UID-1'};
+ const exported=exportIcs([base]);
+ const parsed=parseIcs(exported,'home',true).events[0];
+ assert.equal(parsed.title,'[ ] Buy milk');
+ assert.equal(parsed.icsUid,'APPLE-UID-1');
+ assert.equal(iCloudEventHash(parsed),iCloudEventHash(base));
+ const ticked=toggleEventTask(base);
+ assert.equal(ticked.title,'[ ] Buy milk');
+ assert.equal(isTaskDone(ticked),true);
+ assert.doesNotMatch(ticked.title,/^(?:Task|Done|\[x\])/i);
+ assert.equal(iCloudEventHash(ticked),iCloudEventHash(base));
+ const patched=patchIcs(exported,ticked);
+ const reparsed=parseIcs(patched,'home',true).events[0];
+ assert.equal(reparsed.title,'[ ] Buy milk');
+});
+test('dedupeEventsByUid collapses duplicate local files sharing an iCloud UID case-insensitively and preserves taskDone copy',()=>{
+ const a={id:'dev-a',title:'[ ] Shared',date:'2026-12-11',start:'10:00',end:'11:00',allDay:false,calendar:'home',location:'',notes:'',icsUid:'APPLE-UID-9'};
+ const b={id:'dev-b',title:'[ ] Shared',date:'2026-12-11',start:'10:00',end:'11:00',allDay:false,calendar:'home',location:'',notes:'',icsUid:'apple-uid-9',taskDone:true};
+ assert.equal(normalizedEventUid(a),normalizedEventUid(b));
+ const {unique,duplicates}=dedupeEventsByUid([a,b]);
+ assert.equal(unique.length,1);
+ assert.equal(unique[0].id,'dev-b');
+ assert.equal(unique[0].taskDone,true);
+ assert.equal(duplicates.length,1);
+ assert.equal(duplicates[0].id,'dev-a');
 });

@@ -176,3 +176,26 @@ export function maskAppleId(id:string):string {
  const clean=id.trim(),at=clean.lastIndexOf('@');if(at<=0)return clean?'•••':'';
  return clean[0]+'***'+clean.slice(at);
 }
+export function normalizedEventUid(event:Pick<CalendarEvent,'id'|'icsUid'>):string {
+ return (event.icsUid||event.id+'@sunrise.local').trim().toLowerCase();
+}
+export function eventContentSignature(event:Pick<CalendarEvent,'calendar'|'title'|'date'|'endDate'|'start'|'end'|'allDay'>):string {
+ return JSON.stringify([event.calendar,event.title.trim(),event.date,event.endDate||'',event.allDay?'':event.start,event.allDay?'':event.end,event.allDay]);
+}
+export function dedupeEventsByUid(events:readonly CalendarEvent[],preferredIds?:ReadonlySet<string>):{unique:CalendarEvent[];duplicates:CalendarEvent[]} {
+ const byKey=new Map<string,CalendarEvent>();
+ const duplicates:CalendarEvent[]=[];
+ const score=(e:CalendarEvent)=>(preferredIds?.has(e.id)?4:0)+(e.taskDone!==undefined?2:0)+(e.notes?1:0);
+ for(const event of events){
+  const key=event.icsUid?`uid:${event.icsUid.trim().toLowerCase()}`:`id:${event.id}`;
+  const existing=byKey.get(key);
+  if(!existing){byKey.set(key,event);continue;}
+  if(score(event)>score(existing)){
+   duplicates.push(existing);
+   byKey.set(key,event);
+  }else{
+   duplicates.push(event);
+  }
+ }
+ return {unique:Array.from(byKey.values()),duplicates};
+}

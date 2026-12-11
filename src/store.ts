@@ -4,6 +4,7 @@ import { splitEventDocument, eventBody, eventYaml, EVENT_FIELDS } from './docume
 import { TaskListDefinition, DEFAULT_TASK_LIST, TASK_FIELDS, parseTask } from './task-model';
 import { renameWithLinks } from './file-operations';
 import { parseReminder, prepareReminder, ReminderDefaults } from './reminders';
+import { dedupeEventsByUid } from './icloud-core';
 
 export class EventStore {
   issues:string[]=[];
@@ -29,7 +30,7 @@ export class EventStore {
     const results=await Promise.all(files.map(async file => {
       try { const content=await this.app.vault.cachedRead(file);const event=this.parse(content,file.path);if(!event&&/^---\r?\n[\s\S]*?\btype:\s*["']?(?:rise-event|sunrise-task)\b/.test(content))issues.push(file.path);return event; } catch { issues.push(file.path);return null; }
     }));
-    this.issues=issues.sort();return results.filter((event): event is CalendarEvent => event!==null);
+    this.issues=issues.sort();return dedupeEventsByUid(results.filter((event): event is CalendarEvent => event!==null)).unique;
   }
   private resolveListId(raw:unknown):string {
     const fallback=this.lists()[0]?.id||DEFAULT_TASK_LIST.id;
