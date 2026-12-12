@@ -10,7 +10,7 @@ export default class SunrisePlugin extends CalendarPlugin {
   async onload():Promise<void> {this.createExtension=()=>new WorkspaceHost(this);await super.onload();this.addCommand({id:'open-tasks',name:'Open full-page Tasks',callback:()=>{void this.openCalendar().then(()=>{const view=this.app.workspace.getLeavesOfType(VIEW_TYPE)[0]?.view;if(view instanceof CalendarView)view.openWorkspace('tasks',true);});}});}
   async migrateAdditionalData():Promise<void> {await new NoteStore(this.app,()=>noteSources(this)).migrate();}
   renderAdditionalSettings(container:HTMLElement):void {
-    container.createEl('h3',{text:'Optional workspace'});
+    new Setting(container).setName('Workspace').setHeading();
     for(const [key,label] of [['tasks','Tasks'],['notes','Notes']] as const){
       new Setting(container).setName(label).setDesc(key==='tasks'?'A quick task list and today’s pull-up drawer. Calendar task checkboxes work even when this is off.':'Quick Markdown notes, pins and archive. Turning this off never removes your notes.')
         .addToggle(toggle=>toggle.setValue(moduleOptions(this)[key]).onChange(async enabled=>{

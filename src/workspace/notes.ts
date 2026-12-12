@@ -320,7 +320,7 @@ export class NotesModule {
       const editor=new NoteLiveEditor({
         parent:bodyHost,
         value:draft.body,
-        placeholderText:'Take a note… Markdown, [[links]] and images welcome.',
+        placeholderText:'Take a note…',
         onChange:val=>{draft.body=val;},
         onSelectionChange:({formats,hasSelection,focused})=>{
           syncButtons(formats);

@@ -302,14 +302,7 @@ const INLINE_MARK:Record<LiveInlineToken['kind'],Decoration>={
   underline:Decoration.mark({class:'rise-cm-underline'}),
   strike:Decoration.mark({class:'rise-cm-strike'})
 };
-const SYNTAX_MARK=Decoration.mark({class:'rise-cm-syntax'});
 const HIDE_MARK=Decoration.replace({});
-
-function selectionOverlaps(state:EditorState,from:number,to:number):boolean {
-  for(const range of state.selection.ranges)
-    if(range.from<=to&&range.to>=from)return true;
-  return false;
-}
 
 function buildLiveDecorations(view:EditorView):DecorationSet {
   const items:Array<{from:number;to:number;deco:Decoration}>=[];
@@ -324,24 +317,16 @@ function buildLiveDecorations(view:EditorView):DecorationSet {
         const parsed=parseLiveLine(line.text);
         if(parsed.block==='h1'){
           items.push({from:line.from,to:line.from,deco:H1_LINE});
-          const pEnd=line.from+parsed.prefixLen;
-          if(selectionOverlaps(state,line.from,pEnd-1))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
-          else items.push({from:line.from,to:pEnd,deco:HIDE_MARK});
+          items.push({from:line.from,to:line.from+parsed.prefixLen,deco:HIDE_MARK});
         }else if(parsed.block==='h2'){
           items.push({from:line.from,to:line.from,deco:H2_LINE});
-          const pEnd=line.from+parsed.prefixLen;
-          if(selectionOverlaps(state,line.from,pEnd-1))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
-          else items.push({from:line.from,to:pEnd,deco:HIDE_MARK});
+          items.push({from:line.from,to:line.from+parsed.prefixLen,deco:HIDE_MARK});
         }else if(parsed.block==='checkbox'){
           if(parsed.checked)items.push({from:line.from,to:line.from,deco:DONE_LINE});
-          const pEnd=line.from+parsed.prefixLen;
           const bracketIdx=line.text.indexOf('[')+1;
-          if(selectionOverlaps(state,line.from,pEnd-1))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
-          else items.push({from:line.from,to:pEnd,deco:Decoration.replace({widget:new CheckboxWidget(!!parsed.checked,line.from+bracketIdx)})});
+          items.push({from:line.from,to:line.from+parsed.prefixLen,deco:Decoration.replace({widget:new CheckboxWidget(!!parsed.checked,line.from+bracketIdx)})});
         }else if(parsed.block==='bullet'){
-          const pEnd=line.from+parsed.prefixLen;
-          if(selectionOverlaps(state,line.from,pEnd-1))items.push({from:line.from,to:pEnd,deco:SYNTAX_MARK});
-          else items.push({from:line.from,to:pEnd,deco:Decoration.replace({widget:new BulletWidget()})});
+          items.push({from:line.from,to:line.from+parsed.prefixLen,deco:Decoration.replace({widget:new BulletWidget()})});
         }
         for(const tok of parsed.inlines){
           const absFrom=line.from+tok.from,absTo=line.from+tok.to;

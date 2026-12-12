@@ -1,8 +1,8 @@
 import { requestUrl } from 'obsidian';
 import { CalendarEvent } from './model';
 import { ICloudAccount, ICloudCalendar, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveICloudUrl, shouldStayLocal } from './icloud-core';
-export { targetICloudCalendar, shouldStayLocal, iCloudEventHash, maskAppleId, mapAppleColorToSunrise, iCloudCalendarKey, resolveICloudUrl, isICloudCalendarHidden, resolveFocusICloudCalendar, normalizedEventUid, eventContentSignature, dedupeEventsByUid, pendingPushMap, withPendingPushMap, shouldProbeMissingLocalEvent } from './icloud-core';
-export type { ICloudAccount, ICloudCalendar, PendingPushEntry } from './icloud-core';
+export { targetICloudCalendar, shouldStayLocal, iCloudEventHash, maskAppleId, mapAppleColorToSunrise, iCloudCalendarKey, resolveICloudUrl, isICloudCalendarHidden, resolveFocusICloudCalendar, normalizedEventUid, eventContentSignature, dedupeEventsByUid, pendingPushMap, withPendingPushMap, shouldProbeMissingLocalEvent, isICloudTwoWayEnabled, syncLogEntries, appendSyncLog, formatSyncLogEntry } from './icloud-core';
+export type { ICloudAccount, ICloudCalendar, PendingPushEntry, SyncLogEntry } from './icloud-core';
 import { exportIcs, eventUid, parseIcs, patchIcs } from './ics';
 
 export interface PushMapEntry {href:string;updated:string}

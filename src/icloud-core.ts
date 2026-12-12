@@ -1,6 +1,7 @@
 import { CalendarEvent, validDate } from './model';
 export interface ICloudCalendar {href:string;name:string;color?:string}
-export interface ICloudAccount {appleId?:string;calendars?:string[];homeUrl?:string;focusCalendarHref?:string}
+export interface ICloudAccount {appleId?:string;calendars?:string[];homeUrl?:string;focusCalendarHref?:string;twoWay?:boolean}
+export function isICloudTwoWayEnabled(account?:ICloudAccount):boolean {return account?.twoWay===true;}
 
 /** Permanent iCloud calendar/event identity: decoded pathname only (ignores ephemeral pXX-caldav shard host, :443 port, %40 vs @ encoding, and trailing slash). */
 export function iCloudCalendarKey(href?:string):string {
@@ -244,4 +245,37 @@ export function shouldProbeMissingLocalEvent(args:{
  const now=args.now??Date.now(),grace=args.graceMs??60000;
  if(pushed&&now-pushed<grace)return false;
  return true;
+}
+export interface SyncLogEntry {
+ time:string;
+ added:string[];
+ updated:string[];
+ deleted:string[];
+ pushed:string[];
+}
+const SYNC_LOG_KEY='icloudSyncLog';
+export function syncLogEntries(extensions:Record<string,unknown>|undefined):SyncLogEntry[] {
+ const raw=extensions?.[SYNC_LOG_KEY];
+ if(!Array.isArray(raw))return [];
+ return raw.filter((item):item is SyncLogEntry=>!!item&&typeof item==='object'&&typeof (item as SyncLogEntry).time==='string').map(item=>({
+  time:item.time,
+  added:Array.isArray(item.added)?item.added.map(String):[],
+  updated:Array.isArray(item.updated)?item.updated.map(String):[],
+  deleted:Array.isArray(item.deleted)?item.deleted.map(String):[],
+  pushed:Array.isArray(item.pushed)?item.pushed.map(String):[]
+ }));
+}
+export function appendSyncLog(extensions:Record<string,unknown>|undefined,entry:SyncLogEntry,maxEntries=30):Record<string,unknown> {
+ const list=syncLogEntries(extensions);
+ list.unshift(entry);
+ return {...extensions,[SYNC_LOG_KEY]:list.slice(0,maxEntries)};
+}
+export function formatSyncLogEntry(entry:SyncLogEntry):string {
+ const stamp=entry.time.replace('T',' ').replace(/\.\d+Z$/,'Z');
+ const parts:string[]=[];
+ if(entry.added.length)parts.push(`+${entry.added.length} added (${entry.added.join(', ')})`);
+ if(entry.updated.length)parts.push(`~${entry.updated.length} updated (${entry.updated.join(', ')})`);
+ if(entry.pushed.length)parts.push(`↑${entry.pushed.length} pushed (${entry.pushed.join(', ')})`);
+ if(entry.deleted.length)parts.push(`-${entry.deleted.length} trashed (${entry.deleted.join(', ')})`);
+ return `${stamp} — ${parts.length?parts.join('; '):'No changes'}`;
 }

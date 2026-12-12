@@ -12,7 +12,7 @@ import { installNativeInputs } from './native-inputs';
 import { installTooltips } from './tooltips';
 import { SunriseSearchIndex } from './search-index';
 import { eventUid } from './ics';
-import { ICloudAccount, ICloudCalendar, createICloudCalendar, dedupeEventsByUid, deleteICloudEvent, discoverICloudCalendars, eventContentSignature, fetchICloudEvents, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, mapAppleColorToSunrise, normalizedEventUid, pendingPushMap, probeICloudCalendar, probeICloudEventExists, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldProbeMissingLocalEvent, shouldStayLocal, targetICloudCalendar, withPendingPushMap, withPushMap } from './icloud';
+import { ICloudAccount, ICloudCalendar, appendSyncLog, createICloudCalendar, dedupeEventsByUid, deleteICloudEvent, discoverICloudCalendars, eventContentSignature, fetchICloudEvents, formatSyncLogEntry, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, isICloudTwoWayEnabled, mapAppleColorToSunrise, normalizedEventUid, pendingPushMap, probeICloudCalendar, probeICloudEventExists, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldProbeMissingLocalEvent, shouldStayLocal, syncLogEntries, targetICloudCalendar, withPendingPushMap, withPushMap } from './icloud';
 import { renameWithLinks } from './file-operations';
 
 export interface CalendarSettings { folder: string; theme: 'system'|'light'|'dark'; monday: boolean; hour24: boolean;calendars:CalendarDefinition[];taskLists:TaskListDefinition[];reminderTime?:string;reminderTimezone?:string;secondTimezone?:string;font?:SunriseFont;storageVersion?:number;icloud?:ICloudAccount;extensions?:Record<string,unknown>;mobileDefaultView?:'calendar'|'tasks'|'notes';openOnStartup?:boolean }
@@ -55,6 +55,9 @@ export default class CalendarPlugin extends Plugin {
     if(!this.settings.taskLists.length)this.settings.taskLists=[{...DEFAULT_TASK_LIST}];
     const legacyPassword=(this.settings.icloud as {appPassword?:string}|undefined)?.appPassword;
     if(legacyPassword){this.setICloudPassword(legacyPassword);delete (this.settings.icloud as {appPassword?:string}).appPassword;await this.saveData(this.settings);}
+    if(this.settings.icloud?.appleId&&this.settings.icloud.twoWay===undefined&&Object.keys(pushMap(this.settings.extensions)).length){
+      this.settings.icloud.twoWay=true;await this.saveData(this.settings);
+    }
     const resetKey='icloudReset20261208';
     if(this.settings.extensions?.[resetKey]!==true){
       await this.clearAllICloud(false);
@@ -156,7 +159,7 @@ export default class CalendarPlugin extends Plugin {
     clearICloudDiagnostics();
     for(const calendar of this.settings.calendars)delete calendar.icloudHref;
     delete this.settings.icloud;
-    if(this.settings.extensions){delete this.settings.extensions.icloudCalendars;delete this.settings.extensions.icloudPushMap;delete this.settings.extensions.icloudPendingPushes;delete this.settings.extensions.focusPendingOps;}
+    if(this.settings.extensions){delete this.settings.extensions.icloudCalendars;delete this.settings.extensions.icloudPushMap;delete this.settings.extensions.icloudPendingPushes;delete this.settings.extensions.icloudSyncLog;delete this.settings.extensions.focusPendingOps;}
     if(save){await this.saveData(this.settings);this.refreshViews();}
   }
   disconnectICloud(save=true):void {void this.clearAllICloud(save);}
@@ -175,7 +178,7 @@ export default class CalendarPlugin extends Plugin {
   }
   private liveICloudBase():string|undefined {return this.icloudCache()[0]?.href||this.settings.icloud?.homeUrl||this.settings.icloud?.calendars?.[0];}
   private isICloudLinkedEvent(event:CalendarEvent):boolean {
-    const account=this.settings.icloud;if(!account?.appleId||shouldStayLocal(event)||event.readOnly)return false;
+    const account=this.settings.icloud;if(!account?.appleId||!isICloudTwoWayEnabled(account)||shouldStayLocal(event)||event.readOnly)return false;
     const cal=this.settings.calendars.find(c=>c.id===event.calendar);
     return !!cal?.icloudHref;
   }
@@ -195,7 +198,7 @@ export default class CalendarPlugin extends Plugin {
   private queueICloudSync(event:CalendarEvent):void {this.icloudQueue=this.icloudQueue.then(async()=>{await this.syncICloudEvent(event);}).catch(error=>{new Notice('iCloud push: '+(error instanceof Error?error.message:String(error)),9000);});}
   private queueICloudDelete(event:CalendarEvent):void {this.icloudQueue=this.icloudQueue.then(async()=>{await this.deleteICloudCopy(event);}).catch(error=>{new Notice('iCloud delete: '+(error instanceof Error?error.message:String(error)),9000);});}
   private async deleteICloudCopy(event:CalendarEvent,sharedMap?:Record<string,{href:string;updated:string}>):Promise<boolean> {
-    const account=this.settings.icloud,map=sharedMap||pushMap(this.settings.extensions),entry=map[event.id];if(!entry){if(!sharedMap)await this.clearPendingPush(event.id);return true;}const password=this.getICloudPassword();if(!account||!password)return false;
+    const account=this.settings.icloud,map=sharedMap||pushMap(this.settings.extensions),entry=map[event.id];if(!entry){if(!sharedMap)await this.clearPendingPush(event.id);return true;}if(!isICloudTwoWayEnabled(account))return false;const password=this.getICloudPassword();if(!account||!password)return false;
     if(!this.icloudCache().length){try{await this.testICloud();}catch{/* fall back to homeUrl/stored origin */}}
     try{await deleteICloudEvent(account,password,entry.href,this.liveICloudBase());}
     catch(error){
@@ -212,6 +215,10 @@ export default class CalendarPlugin extends Plugin {
   }
   private async syncICloudEvent(event:CalendarEvent,sharedMap?:Record<string,{href:string;updated:string}>,explicitTarget?:ICloudCalendar):Promise<boolean> {
     const account=this.settings.icloud,selected=account?.calendars||[],password=this.getICloudPassword();
+    if(!explicitTarget&&!isICloudTwoWayEnabled(account)){
+      recordICloudNote('PUSH-SKIP',event.calendar,0,'pull-only-mode',account||{});
+      return false;
+    }
     if(event.readOnly||!account?.appleId||(!explicitTarget&&!selected.length)){
       recordICloudNote('PUSH-SKIP',event.calendar,0,`readOnly=${!!event.readOnly} hasAppleId=${!!account?.appleId} selected=${selected.length}`,account||{});
       return false;
@@ -463,20 +470,24 @@ export default class CalendarPlugin extends Plugin {
       try{discovered=await this.testICloud();refreshed=true;}
       catch(error){if(!discovered.length)throw error;}
     }
+    const twoWay=isICloudTwoWayEnabled(account);
+    const addedLog:string[]=[],updatedLog:string[]=[],deletedLog:string[]=[],pushedLog:string[]=[];
     const rawEvents=await this.store.list(),map=pushMap(this.settings.extensions),pending=pendingPushMap(this.settings.extensions),beforeCalendars=JSON.stringify(this.settings.calendars),beforeMap=JSON.stringify(map),beforePending=JSON.stringify(pending),seenHrefs=new Set<string>(),seenUids=new Set<string>(),syncTime=new Date().toISOString(),focusDeletes=new Set((Array.isArray(this.settings.extensions?.focusPendingOps)?this.settings.extensions.focusPendingOps:[]).filter(item=>item&&typeof item==='object'&&(item as {kind?:string}).kind==='delete').map(item=>String((item as {id?:string}).id||'')));let changed=false;
     const {unique:events,duplicates}=dedupeEventsByUid(rawEvents,new Set(Object.keys(map)));
-    // Flush any durable pending local pushes before pulling so failed/offline/mid-update edits reach Apple first.
-    for(const [id,entry] of Object.entries({...pending})){
-      try{
-        if(entry.op==='delete'){
-          if(await this.deleteICloudCopy({id} as CalendarEvent,map))delete pending[id];
-        }else{
-          const local=events.find(e=>e.id===id);
-          if(!local){delete pending[id];continue;}
-          if(await this.syncICloudEvent(local,map))delete pending[id];
+    // Flush any durable pending local pushes before pulling (only when two-way sync is enabled).
+    if(twoWay){
+      for(const [id,entry] of Object.entries({...pending})){
+        try{
+          if(entry.op==='delete'){
+            if(await this.deleteICloudCopy({id} as CalendarEvent,map))delete pending[id];
+          }else{
+            const local=events.find(e=>e.id===id);
+            if(!local){delete pending[id];continue;}
+            if(await this.syncICloudEvent(local,map)){delete pending[id];pushedLog.push(local.title||local.id);}
+          }
+        }catch(error){
+          recordICloudNote('PENDING-RETRY-FAIL',id,0,error instanceof Error?error.message:String(error),account);
         }
-      }catch(error){
-        recordICloudNote('PENDING-RETRY-FAIL',id,0,error instanceof Error?error.message:String(error),account);
       }
     }
     const byUid=new Map<string,CalendarEvent>();for(const event of events)byUid.set(normalizedEventUid(event),event);
@@ -550,7 +561,7 @@ export default class CalendarPlugin extends Plugin {
         if(existingEntry&&focusDeletes.has(existingEntry[0]))continue;
         if(!local){
           remote.id=crypto.randomUUID();remote.calendar=calId;
-          await this.savePulledEvent(remote);events.push(remote);byUid.set(uid,remote);map[remote.id]={href:item.href,updated:syncTime};changed=true;continue;
+          await this.savePulledEvent(remote);events.push(remote);byUid.set(uid,remote);map[remote.id]={href:item.href,updated:syncTime};addedLog.push(remote.title||remote.id);changed=true;continue;
         }
         bySig.delete(sigKey);
         byUid.set(uid,local);
@@ -559,20 +570,22 @@ export default class CalendarPlugin extends Plugin {
         for(const key of ['list','starred','archived','created','order','taskDone'] as const)Object.assign(remote,{[key]:local[key]});
         const entry=map[local.id];if(entry)entry.href=item.href;else map[local.id]={href:item.href,updated:syncTime};
         if(iCloudEventHash(remote)===iCloudEventHash(local)&&local.calendar===calId)continue;
-        await this.savePulledEvent(remote);map[local.id]={href:item.href,updated:syncTime};Object.assign(local,remote);changed=true;
+        await this.savePulledEvent(remote);map[local.id]={href:item.href,updated:syncTime};Object.assign(local,remote);updatedLog.push(remote.title||remote.id);changed=true;
       }
     }
-    // Push any local Sunrise-created events on enabled iCloud calendars that have never reached Apple yet.
-    for(const local of events){
-      if(map[local.id]||local.readOnly||shouldStayLocal(local))continue;
-      if(seenUids.has(normalizedEventUid(local)))continue;
-      if(local.icsUid&&!local.icsUid.toLowerCase().endsWith('@sunrise.local'))continue;
-      const localCal=this.settings.calendars.find(c=>c.id===local.calendar);
-      if(!localCal?.icloudHref||!syncedKeys.has(iCloudCalendarKey(localCal.icloudHref)))continue;
-      try{
-        if(await this.syncICloudEvent(local,map))delete pending[local.id];
-      }catch(error){
-        recordICloudNote('ORPHAN-PUSH-FAIL',local.id,0,error instanceof Error?error.message:String(error),account);
+    // Push any local Sunrise-created events on enabled iCloud calendars that have never reached Apple yet (two-way mode only).
+    if(twoWay){
+      for(const local of events){
+        if(map[local.id]||local.readOnly||shouldStayLocal(local))continue;
+        if(seenUids.has(normalizedEventUid(local)))continue;
+        if(local.icsUid&&!local.icsUid.toLowerCase().endsWith('@sunrise.local'))continue;
+        const localCal=this.settings.calendars.find(c=>c.id===local.calendar);
+        if(!localCal?.icloudHref||!syncedKeys.has(iCloudCalendarKey(localCal.icloudHref)))continue;
+        try{
+          if(await this.syncICloudEvent(local,map)){delete pending[local.id];pushedLog.push(local.title||local.id);}
+        }catch(error){
+          recordICloudNote('ORPHAN-PUSH-FAIL',local.id,0,error instanceof Error?error.message:String(error),account);
+        }
       }
     }
     const liveBase=discovered[0]?.href||this.liveICloudBase();
@@ -587,13 +600,18 @@ export default class CalendarPlugin extends Plugin {
       // Only remove a local event after a direct 404/410 probe confirms Apple truly deleted it.
       const status=await probeICloudEventExists(account,password,entry.href,liveBase);
       if(status==='deleted'){
-        await this.removePulledEvent(local);delete map[id];changed=true;
+        await this.removePulledEvent(local);delete map[id];deletedLog.push(local.title||local.id);changed=true;
       }
     }
     }finally{this.suppressVaultRefresh=false;}
     const calendarsChanged=beforeCalendars!==JSON.stringify(this.settings.calendars);
-    if(calendarsChanged||beforeMap!==JSON.stringify(map)||beforePending!==JSON.stringify(pending)){
-      this.settings.extensions=withPendingPushMap(withPushMap(this.settings.extensions,map),pending);
+    const hasLogDelta=addedLog.length||updatedLog.length||deletedLog.length||pushedLog.length;
+    if(calendarsChanged||beforeMap!==JSON.stringify(map)||beforePending!==JSON.stringify(pending)||hasLogDelta||!syncLogEntries(this.settings.extensions).length){
+      let nextExt=withPendingPushMap(withPushMap(this.settings.extensions,map),pending);
+      if(hasLogDelta||!syncLogEntries(this.settings.extensions).length){
+        nextExt=appendSyncLog(nextExt,{time:syncTime,added:addedLog,updated:updatedLog,deleted:deletedLog,pushed:pushedLog});
+      }
+      this.settings.extensions=nextExt;
       await this.saveData(this.settings);
     }
     if(changed||calendarsChanged)this.refreshViews();
@@ -616,18 +634,25 @@ export default class CalendarPlugin extends Plugin {
 }
 class SunriseSettingsTab extends PluginSettingTab {
   constructor(private plugin: CalendarPlugin) { super(plugin.app,plugin); }
-  hide():void {this.containerEl.removeClass('sunrise-native-fields','rise-mouse-hover');}
+  hide():void {this.containerEl.removeClass('sunrise-native-fields','sunrise-settings','rise-mouse-hover');}
   display(): void {
-    const {containerEl}=this;applyFontChoice(this.plugin.settings.font||'inter',containerEl.ownerDocument); containerEl.addClass('sunrise-native-fields');containerEl.empty(); containerEl.createEl('h2',{text:`Sunrise ${this.plugin.manifest.version}`});
-    containerEl.createEl('p',{text:'A quieter place for your time. All events stay as Markdown in this vault.'});
+    const {containerEl}=this;applyFontChoice(this.plugin.settings.font||'inter',containerEl.ownerDocument); containerEl.addClass('sunrise-native-fields','sunrise-settings');containerEl.empty(); containerEl.createEl('h2',{text:`Sunrise ${this.plugin.manifest.version}`});
+    containerEl.createEl('p',{cls:'sunrise-settings-lead',text:'A quieter place for your time. All events stay as Markdown in this vault.'});
+
+    new Setting(containerEl).setName('General & startup').setHeading();
     new Setting(containerEl).setName('Sunrise folder').setDesc('New files use Events/<calendar> and Notes inside this folder. Checkbox tasks are events inside the same calendar folders. Changing this setting does not move existing files.').addText(text=>text.setValue(this.plugin.settings.folder).onChange(async value=>{
       const folder=normalizePath(value.trim()); if(!folder||folder==='.'||folder.split('/').some(p=>p==='..'||p.startsWith('.'))) return;
       this.plugin.settings.folder=folder; await this.plugin.saveSettings();
     }));
-    new Setting(containerEl).setName('Appearance').addDropdown(drop=>drop.addOptions({system:'Match Obsidian',light:'Light',dark:'Dark'}).setValue(this.plugin.settings.theme).onChange(async value=>{this.plugin.settings.theme=value as CalendarSettings['theme'];await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('Open Sunrise when Obsidian starts').setDesc('Automatically open Sunrise when Obsidian launches (phone and desktop).').addToggle(toggle=>toggle.setValue(!!this.plugin.settings.openOnStartup).onChange(async value=>{this.plugin.settings.openOnStartup=value;await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('Mobile default view').setDesc('Which view opens first when launching Sunrise on phone.').addDropdown(drop=>drop.addOptions({calendar:'Calendar',tasks:'Tasks',notes:'Notes'}).setValue(this.plugin.settings.mobileDefaultView||'calendar').onChange(async value=>{if(value==='calendar'||value==='tasks'||value==='notes'){this.plugin.settings.mobileDefaultView=value;await this.plugin.saveSettings();}}));
+
+    new Setting(containerEl).setName('Appearance').setHeading();
+    new Setting(containerEl).setName('Theme').addDropdown(drop=>drop.addOptions({system:'Match Obsidian',light:'Light',dark:'Dark'}).setValue(this.plugin.settings.theme).onChange(async value=>{this.plugin.settings.theme=value as CalendarSettings['theme'];await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('Interface font').setDesc('Bundled for offline use. Chinese text still falls back to the system font.').addDropdown(drop=>{for(const [value,font] of Object.entries(FONT_CHOICES))drop.addOption(value,font.label);drop.setValue(this.plugin.settings.font||'inter').onChange(async value=>{if(!validFont(value))return;this.plugin.settings.font=value;applyFontChoice(value);applyFontChoice(value,containerEl.ownerDocument);await this.plugin.saveSettings();});});
+    new Setting(containerEl).setName('Note text size').setDesc('Display size for Sunrise Notes without changing Markdown files.').addDropdown(drop=>drop.addOption('small','Small (12px)').addOption('large','Large (16px)').setValue(this.plugin.settings.extensions?.noteFontSize==='large'?'large':'small').onChange(async value=>{this.plugin.settings.extensions={...this.plugin.settings.extensions,noteFontSize:value==='large'?'large':'small'};await this.plugin.saveSettings();}));
+
+    new Setting(containerEl).setName('Calendar & reminders').setHeading();
     new Setting(containerEl).setName('Start week on Monday').addToggle(toggle=>toggle.setValue(this.plugin.settings.monday).onChange(async value=>{this.plugin.settings.monday=value;await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('24-hour time').addToggle(toggle=>toggle.setValue(this.plugin.settings.hour24).onChange(async value=>{this.plugin.settings.hour24=value;await this.plugin.saveSettings();}));
     new Setting(containerEl).setName('Second time zone').setDesc('Show a second IANA time-zone column beside the time ruler in 1 Day, 3 Days and Week. Events stay in device-local time.').addToggle(toggle=>toggle.setValue(!!this.plugin.settings.secondTimezone).onChange(async value=>{
@@ -638,10 +663,12 @@ class SunriseSettingsTab extends PluginSettingTab {
     });});
     new Setting(containerEl).setName('All-day reminder time').setDesc('Default for new reminder markers, in the time zone below. Sunrise writes metadata; an external agent sends reminders.').addText(text=>{text.inputEl.type='time';text.setValue(this.plugin.settings.reminderTime||'09:00').onChange(async value=>{if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(value))return;this.plugin.settings.reminderTime=value;await this.plugin.saveSettings();});});
     new Setting(containerEl).setName('Reminder time zone').setDesc('IANA name. Each enabled item keeps its own zone and all-day time when moved between devices.').addText(text=>text.setPlaceholder(deviceTimezone()).setValue(this.plugin.settings.reminderTimezone||deviceTimezone()).onChange(async value=>{if(!validTimezone(value.trim()))return;this.plugin.settings.reminderTimezone=value.trim();await this.plugin.saveSettings();}));
-    this.plugin.renderAdditionalSettings(containerEl);
     new Setting(containerEl).setName('Calendars and folders').setDesc('Add, rename, recolor or remove calendars. Existing notes are never deleted.').addButton(b=>b.setButtonText('Manage calendars').onClick(()=>new CalendarManagerModal(this.plugin).open()));
-    containerEl.createEl('h3',{text:'iCloud Calendar'});
-    containerEl.createEl('p',{text:'Uses CalDAV with an Apple app-specific password. The password is pasted once per device and kept in Obsidian secret storage when available, otherwise device-local storage; it is never written to synced vault data.'});
+
+    this.plugin.renderAdditionalSettings(containerEl);
+
+    new Setting(containerEl).setName('iCloud Calendar').setHeading();
+    containerEl.createEl('p',{cls:'sunrise-settings-lead',text:'Uses CalDAV with an Apple app-specific password. The password is pasted once per device and kept in Obsidian secret storage when available, otherwise device-local storage; it is never written to synced vault data.'});
     const getAccount=():ICloudAccount=>this.plugin.settings.icloud||(this.plugin.settings.icloud={});
     let appleInput:HTMLInputElement|undefined;
     new Setting(containerEl).setName('Apple ID').setDesc('Shown in full so connection issues are never hidden by masking.').addText(text=>{
@@ -662,10 +689,13 @@ class SunriseSettingsTab extends PluginSettingTab {
       const value=passwordInput?.value.trim()||'';if(!value||value==='***'){new Notice(this.plugin.getICloudPassword()?'Paste a new app-specific password to replace it.':'Paste the app-specific password first.');return;}
       this.plugin.setICloudPassword(value);if(passwordInput)passwordInput.value='***';button.setButtonText('Replace password');new Notice('App-specific password saved on this device.');renderICloud();
     });});
+    new Setting(containerEl).setName('Two-way sync (push edits to Apple)').setDesc('Off by default: pull-only from Apple Calendar. Turn on to push Sunrise event creations, edits and deletions to Apple.').addToggle(toggle=>toggle.setValue(isICloudTwoWayEnabled(this.plugin.settings.icloud)).onChange(async value=>{
+      const acc=getAccount();acc.twoWay=value;await this.plugin.saveData(this.plugin.settings);renderICloud();
+    }));
     const revoke=containerEl.createEl('p',{cls:'sunrise-icloud-revoke'});revoke.createEl('a',{text:'Revoke this password at account.apple.com',href:'https://account.apple.com'});
     const icloudBox=containerEl.createDiv();
     const renderICloud=()=>{
-      icloudBox.empty();const calendars=this.plugin.icloudCache(),selected=this.plugin.settings.icloud?.calendars||[];
+      icloudBox.empty();const calendars=this.plugin.icloudCache(),selected=this.plugin.settings.icloud?.calendars||[],twoWay=isICloudTwoWayEnabled(this.plugin.settings.icloud);
       new Setting(icloudBox).setClass('sunrise-icloud-connection').setName('Connection').setDesc(calendars.length?`${calendars.length} iCloud calendars found.`:'Test the connection, then choose calendars.').addButton(b=>b.setButtonText('Test connection').onClick(async()=>{
         b.setDisabled(true);b.setButtonText('Testing…');
         try{
@@ -681,7 +711,7 @@ class SunriseSettingsTab extends PluginSettingTab {
         }finally{
           b.setDisabled(false);b.setButtonText('Test connection');
         }
-      })).addButton(b=>b.setButtonText('Push all now').setDisabled(!selected.length).onClick(()=>{b.setDisabled(true);b.setButtonText('Pushing…');void this.plugin.pushAllICloud((done,total)=>b.setButtonText(`Pushing ${done}/${total}…`)).then(count=>new Notice(`Pushed ${count} dated items toward iCloud.`)).catch(error=>new Notice(error instanceof Error?error.message:String(error),10000)).finally(()=>{b.setDisabled(false);b.setButtonText('Push all now');});})).addButton(b=>b.setButtonText('Clear all').setWarning().setClass('sunrise-destructive').onClick(async()=>{
+      })).addButton(b=>b.setButtonText('Push all now').setDisabled(!selected.length||!twoWay).onClick(()=>{b.setDisabled(true);b.setButtonText('Pushing…');void this.plugin.pushAllICloud((done,total)=>b.setButtonText(`Pushing ${done}/${total}…`)).then(count=>new Notice(`Pushed ${count} dated items toward iCloud.`)).catch(error=>new Notice(error instanceof Error?error.message:String(error),10000)).finally(()=>{b.setDisabled(false);b.setButtonText('Push all now');});})).addButton(b=>b.setButtonText('Clear all').setWarning().setClass('sunrise-destructive').onClick(async()=>{
         b.setDisabled(true);
         try{
           await this.plugin.clearAllICloud();
@@ -728,8 +758,19 @@ class SunriseSettingsTab extends PluginSettingTab {
           }));
         }
       }
+      const logs=syncLogEntries(this.plugin.settings.extensions);
+      const logSetting=new Setting(icloudBox).setName('Sync log').setDesc(logs.length?`Recent ${logs.length} sync runs (added, updated, pushed, trashed).`:'No sync runs recorded yet.');
+      logSetting.addButton(b=>b.setButtonText('Copy log').setDisabled(!logs.length).onClick(()=>{
+        const text=logs.map(formatSyncLogEntry).join('\n');
+        void navigator.clipboard.writeText(text).then(()=>new Notice('Sync log copied.')).catch(()=>new Notice('Could not copy sync log.'));
+      }));
+      if(logs.length){
+        const pre=icloudBox.createEl('pre',{cls:'sunrise-sync-log'});
+        pre.textContent=logs.slice(0,10).map(formatSyncLogEntry).join('\n');
+      }
     };renderICloud();
+    new Setting(containerEl).setName('Import & export').setHeading();
     new Setting(containerEl).setName('ICS import / export').setDesc('Move supported events to and from Google Calendar without connecting an account.').addButton(b=>b.setButtonText('Import / export').onClick(()=>new IcsModal(this.plugin).open()));
-    containerEl.createEl('p',{text:'Tip: start a title with [ ] followed by a space. It instantly becomes a clickable task. [x] means complete.'});
+    containerEl.createEl('p',{cls:'sunrise-settings-lead',text:'Tip: start a title with [ ] followed by a space. It instantly becomes a clickable task.'});
   }
 }

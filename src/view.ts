@@ -54,7 +54,7 @@ export class CalendarView extends ItemView {
     return this.plugin.settings.calendars.filter(cal=>!isICloudCalendarHidden(cal.icloudHref,selected));
   }
   private clearGestures():void {for(const clean of this.gestureCleanups)clean();this.gestureCleanups=[];}
-  private mode: ViewMode='three';
+  private mode: ViewMode='month';
   private compact=Platform.isMobile;
   private short=false;
   private constrained=false;

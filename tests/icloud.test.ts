@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeEventsByUid, iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, mapAppleColorToSunrise, maskAppleId, normalizedEventUid, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, pendingPushMap, resolveFocusICloudCalendar, resolveICloudUrl, shouldProbeMissingLocalEvent, shouldStayLocal, targetICloudCalendar, withPendingPushMap, xmlTagValues } from '../src/icloud-core';
+import { appendSyncLog, dedupeEventsByUid, formatSyncLogEntry, iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, isICloudTwoWayEnabled, mapAppleColorToSunrise, maskAppleId, normalizedEventUid, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, pendingPushMap, resolveFocusICloudCalendar, resolveICloudUrl, shouldProbeMissingLocalEvent, shouldStayLocal, syncLogEntries, targetICloudCalendar, withPendingPushMap, xmlTagValues } from '../src/icloud-core';
 import { exportIcs, parseIcs, patchIcs } from '../src/ics';
 import { isTaskDone, toggleEventTask } from '../src/model';
 
@@ -260,4 +260,18 @@ test('shouldProbeMissingLocalEvent protects local events from false deletion on 
   entryUpdated:oldTime,local,
   seenHrefs:new Set(),seenUids:new Set(),syncedKeys,pending:{},now
  }),true);
+});
+test('iCloud two-way sync defaults to pull-only for new accounts and sync log formats human-readable entries',()=>{
+ assert.equal(isICloudTwoWayEnabled(undefined),false);
+ assert.equal(isICloudTwoWayEnabled({appleId:'a@b.com'}),false);
+ assert.equal(isICloudTwoWayEnabled({appleId:'a@b.com',twoWay:false}),false);
+ assert.equal(isICloudTwoWayEnabled({appleId:'a@b.com',twoWay:true}),true);
+ let ext:Record<string,unknown>|undefined={};
+ ext=appendSyncLog(ext,{time:'2026-12-12T00:00:00.000Z',added:['Dentist'],updated:['Standup'],deleted:['Old'],pushed:['Lunch']},2);
+ ext=appendSyncLog(ext,{time:'2026-12-12T00:05:00.000Z',added:[],updated:[],deleted:[],pushed:[]},2);
+ ext=appendSyncLog(ext,{time:'2026-12-12T00:10:00.000Z',added:['New'],updated:[],deleted:[],pushed:[]},2);
+ const list=syncLogEntries(ext);
+ assert.equal(list.length,2);
+ assert.equal(formatSyncLogEntry(list[0]),'2026-12-12 00:10:00Z — +1 added (New)');
+ assert.equal(formatSyncLogEntry(list[1]),'2026-12-12 00:05:00Z — No changes');
 });
