@@ -2,11 +2,14 @@ import { CalendarEvent, validDate } from './model';
 export interface ICloudCalendar {href:string;name:string;color?:string}
 export interface ICloudAccount {appleId?:string;calendars?:string[];homeUrl?:string;focusCalendarHref?:string}
 
-/** Permanent iCloud calendar identity: pathname only (ignores ephemeral pXX-caldav shard host, :443 port, and trailing slash). */
+/** Permanent iCloud calendar/event identity: decoded pathname only (ignores ephemeral pXX-caldav shard host, :443 port, %40 vs @ encoding, and trailing slash). */
 export function iCloudCalendarKey(href?:string):string {
  const raw=(href||'').trim();if(!raw)return '';
- try{return new URL(raw).pathname.replace(/\/+$/,'').toLowerCase();}
- catch{return raw.replace(/\/+$/,'').toLowerCase();}
+ let path:string;
+ try{path=new URL(raw).pathname;}
+ catch{path=raw;}
+ try{path=decodeURIComponent(path);}catch{/* keep raw path if malformed escape */}
+ return path.replace(/\/+$/,'').toLowerCase();
 }
 
 /** Rebase a stored iCloud calendar/event URL onto the current Apple server origin while keeping its permanent pathname. */
@@ -198,4 +201,47 @@ export function dedupeEventsByUid(events:readonly CalendarEvent[],preferredIds?:
   }
  }
  return {unique:Array.from(byKey.values()),duplicates};
+}
+export interface PendingPushEntry {op:'upsert'|'delete';updated:string}
+const PENDING_KEY='icloudPendingPushes';
+export function pendingPushMap(extensions:Record<string,unknown>|undefined):Record<string,PendingPushEntry> {
+ const value=extensions?.[PENDING_KEY];
+ if(!value||typeof value!=='object')return {};
+ const out:Record<string,PendingPushEntry>={};
+ for(const [id,entry] of Object.entries(value as Record<string,unknown>)){
+  if(entry&&typeof entry==='object'&&((entry as PendingPushEntry).op==='upsert'||(entry as PendingPushEntry).op==='delete')){
+   out[id]={op:(entry as PendingPushEntry).op,updated:String((entry as PendingPushEntry).updated||'')};
+  }
+ }
+ return out;
+}
+export function withPendingPushMap(extensions:Record<string,unknown>|undefined,pending:Record<string,PendingPushEntry>):Record<string,unknown> {
+ return {...extensions,[PENDING_KEY]:pending};
+}
+/**
+ * Guard against false local deletion during pullICloud():
+ * Only consider a local event potentially deleted on Apple when its href AND UID were both absent
+ * from the synced calendar's REPORT, it has no pending local push, and it is past the grace window.
+ * Caller must still confirm with a direct 404/410 probe before removing the local file.
+ */
+export function shouldProbeMissingLocalEvent(args:{
+ entryHref:string;
+ entryUpdated?:string;
+ local:Pick<CalendarEvent,'id'|'icsUid'>;
+ seenHrefs:ReadonlySet<string>;
+ seenUids:ReadonlySet<string>;
+ syncedKeys:ReadonlySet<string>;
+ pending:Readonly<Record<string,PendingPushEntry>>;
+ now?:number;
+ graceMs?:number;
+}):boolean {
+ const entryKey=iCloudCalendarKey(args.entryHref);
+ if(!entryKey||args.seenHrefs.has(entryKey))return false;
+ if(!Array.from(args.syncedKeys).some(key=>entryKey.startsWith(key+'/')))return false;
+ if(args.seenUids.has(normalizedEventUid(args.local)))return false;
+ if(args.pending[args.local.id])return false;
+ const pushed=Date.parse(args.entryUpdated||'')||0;
+ const now=args.now??Date.now(),grace=args.graceMs??60000;
+ if(pushed&&now-pushed<grace)return false;
+ return true;
 }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { dedupeEventsByUid, iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, mapAppleColorToSunrise, maskAppleId, normalizedEventUid, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, xmlTagValues } from '../src/icloud-core';
+import { dedupeEventsByUid, iCloudCalendarKey, iCloudEventHash, isICloudCalendarHidden, mapAppleColorToSunrise, maskAppleId, normalizedEventUid, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, pendingPushMap, resolveFocusICloudCalendar, resolveICloudUrl, shouldProbeMissingLocalEvent, shouldStayLocal, targetICloudCalendar, withPendingPushMap, xmlTagValues } from '../src/icloud-core';
 import { exportIcs, parseIcs, patchIcs } from '../src/ics';
 import { isTaskDone, toggleEventTask } from '../src/model';
 
@@ -203,4 +203,61 @@ test('dedupeEventsByUid collapses duplicate local files sharing an iCloud UID ca
  assert.equal(unique[0].taskDone,true);
  assert.equal(duplicates.length,1);
  assert.equal(duplicates[0].id,'dev-a');
+});
+test('iCloudCalendarKey normalizes %40 vs @ percent-encoding across Apple shards',()=>{
+ const pushed='https://p42-caldav.icloud.com/123/calendars/home/abc-123%40sunrise.local.ics';
+ const pulled='https://p71-caldav.icloud.com:443/123/calendars/home/abc-123@sunrise.local.ics';
+ assert.equal(iCloudCalendarKey(pushed),iCloudCalendarKey(pulled));
+ assert.equal(iCloudCalendarKey(pushed),'/123/calendars/home/abc-123@sunrise.local.ics');
+});
+test('pendingPushMap round-trips durable pending pushes and ignores malformed entries',()=>{
+ const ext=withPendingPushMap({other:1},{a:{op:'upsert',updated:'2026-12-12T00:00:00.000Z'},b:{op:'delete',updated:'2026-12-12T00:01:00.000Z'}});
+ const parsed=pendingPushMap({...ext,icloudPendingPushes:{...(ext.icloudPendingPushes as Record<string,unknown>),bad:{op:'nope'}}});
+ assert.deepEqual(parsed,{a:{op:'upsert',updated:'2026-12-12T00:00:00.000Z'},b:{op:'delete',updated:'2026-12-12T00:01:00.000Z'}});
+});
+test('shouldProbeMissingLocalEvent protects local events from false deletion on encoding mismatch, UID match, pending push, grace window, or unsynced calendar',()=>{
+ const calKey=iCloudCalendarKey('https://p42-caldav.icloud.com/123/calendars/home/');
+ const syncedKeys=new Set([calKey]);
+ const local={id:'evt-1',icsUid:'evt-1@sunrise.local'};
+ const oldTime='2026-12-12T00:00:00.000Z';
+ const now=Date.parse('2026-12-12T00:05:00.000Z');
+ // 1. %40 in map vs @ in seenHrefs -> MUST NOT delete
+ assert.equal(shouldProbeMissingLocalEvent({
+  entryHref:'https://p42-caldav.icloud.com/123/calendars/home/evt-1%40sunrise.local.ics',
+  entryUpdated:oldTime,local,
+  seenHrefs:new Set([iCloudCalendarKey('https://p71-caldav.icloud.com/123/calendars/home/evt-1@sunrise.local.ics')]),
+  seenUids:new Set(),syncedKeys,pending:{},now
+ }),false);
+ // 2. Different href on Apple, but UID was seen -> MUST NOT delete
+ assert.equal(shouldProbeMissingLocalEvent({
+  entryHref:'https://p42-caldav.icloud.com/123/calendars/home/old-name.ics',
+  entryUpdated:oldTime,local,
+  seenHrefs:new Set([iCloudCalendarKey('https://p42-caldav.icloud.com/123/calendars/home/server-assigned.ics')]),
+  seenUids:new Set(['evt-1@sunrise.local']),syncedKeys,pending:{},now
+ }),false);
+ // 3. Pending local push -> MUST NOT delete
+ assert.equal(shouldProbeMissingLocalEvent({
+  entryHref:'https://p42-caldav.icloud.com/123/calendars/home/evt-1@sunrise.local.ics',
+  entryUpdated:oldTime,local,
+  seenHrefs:new Set(),seenUids:new Set(),syncedKeys,
+  pending:{'evt-1':{op:'upsert',updated:oldTime}},now
+ }),false);
+ // 4. Within 60s grace window -> MUST NOT delete
+ assert.equal(shouldProbeMissingLocalEvent({
+  entryHref:'https://p42-caldav.icloud.com/123/calendars/home/evt-1@sunrise.local.ics',
+  entryUpdated:'2026-12-12T00:04:30.000Z',local,
+  seenHrefs:new Set(),seenUids:new Set(),syncedKeys,pending:{},now
+ }),false);
+ // 5. Calendar not synced this run -> MUST NOT delete
+ assert.equal(shouldProbeMissingLocalEvent({
+  entryHref:'https://p42-caldav.icloud.com/123/calendars/other/evt-1@sunrise.local.ics',
+  entryUpdated:oldTime,local,
+  seenHrefs:new Set(),seenUids:new Set(),syncedKeys,pending:{},now
+ }),false);
+ // 6. Absent from both seenHrefs and seenUids, no pending push, past grace window -> eligible for direct 404 probe
+ assert.equal(shouldProbeMissingLocalEvent({
+  entryHref:'https://p42-caldav.icloud.com/123/calendars/home/evt-1@sunrise.local.ics',
+  entryUpdated:oldTime,local,
+  seenHrefs:new Set(),seenUids:new Set(),syncedKeys,pending:{},now
+ }),true);
 });

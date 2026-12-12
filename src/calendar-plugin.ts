@@ -12,7 +12,7 @@ import { installNativeInputs } from './native-inputs';
 import { installTooltips } from './tooltips';
 import { SunriseSearchIndex } from './search-index';
 import { eventUid } from './ics';
-import { ICloudAccount, ICloudCalendar, createICloudCalendar, dedupeEventsByUid, deleteICloudEvent, discoverICloudCalendars, eventContentSignature, fetchICloudEvents, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, mapAppleColorToSunrise, normalizedEventUid, probeICloudCalendar, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldStayLocal, targetICloudCalendar, withPushMap } from './icloud';
+import { ICloudAccount, ICloudCalendar, createICloudCalendar, dedupeEventsByUid, deleteICloudEvent, discoverICloudCalendars, eventContentSignature, fetchICloudEvents, iCloudCalendarKey, iCloudDiagnostics, clearICloudDiagnostics, iCloudEventHash, mapAppleColorToSunrise, normalizedEventUid, pendingPushMap, probeICloudCalendar, probeICloudEventExists, pushICloudEvent, pushMap, recordICloudNote, resolveFocusICloudCalendar, resolveICloudUrl, shouldProbeMissingLocalEvent, shouldStayLocal, targetICloudCalendar, withPendingPushMap, withPushMap } from './icloud';
 import { renameWithLinks } from './file-operations';
 
 export interface CalendarSettings { folder: string; theme: 'system'|'light'|'dark'; monday: boolean; hour24: boolean;calendars:CalendarDefinition[];taskLists:TaskListDefinition[];reminderTime?:string;reminderTimezone?:string;secondTimezone?:string;font?:SunriseFont;storageVersion?:number;icloud?:ICloudAccount;extensions?:Record<string,unknown>;mobileDefaultView?:'calendar'|'tasks'|'notes';openOnStartup?:boolean }
@@ -65,8 +65,8 @@ export default class CalendarPlugin extends Plugin {
     if(!validFont(this.settings.font))this.settings.font='inter';applyFontChoice(this.settings.font);
     this.store=new EventStore(this.app,this.settings.folder,()=>this.settings.calendars,()=>this.settings.taskLists,()=>({time:this.settings.reminderTime||'09:00',timezone:this.settings.reminderTimezone||deviceTimezone()}));
     const saveEvent=this.store.save.bind(this.store),removeEvent=this.store.remove.bind(this.store);
-    this.store.save=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');const prev=event.source&&event.path?this.store.parse(event.source,event.path):null;const icloudUnchanged=!!prev&&iCloudEventHash(prev)===iCloudEventHash(event)&&prev.calendar===event.calendar;await saveEvent(event);if(!this.suppressICloudPush&&!icloudUnchanged)this.queueICloudSync(event);};
-    this.store.remove=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');await removeEvent(event);if(!this.suppressICloudPush)this.queueICloudDelete(event);};
+    this.store.save=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');const prev=event.source&&event.path?this.store.parse(event.source,event.path):null;const icloudUnchanged=!!prev&&iCloudEventHash(prev)===iCloudEventHash(event)&&prev.calendar===event.calendar;await saveEvent(event);if(!this.suppressICloudPush&&!icloudUnchanged){if(this.isICloudLinkedEvent(event))await this.markPendingPush(event.id,'upsert');this.queueICloudSync(event);}};
+    this.store.remove=async event=>{if(event.readOnly&&!this.suppressICloudPush)throw new Error('Repeating iCloud events are read-only in Sunrise. Edit them in Apple Calendar.');await removeEvent(event);if(!this.suppressICloudPush){if(pushMap(this.settings.extensions)[event.id])await this.markPendingPush(event.id,'delete');this.queueICloudDelete(event);}};
     this.search=new SunriseSearchIndex(this.app,()=>this.settings.folder);
     // Plugin onload can run before the vault index contains existing folders.
     this.storageReady=new Promise(resolve=>this.app.workspace.onLayoutReady(()=>{void this.prepareStorage().finally(()=>{resolve();this.refreshViews();});}));
@@ -156,7 +156,7 @@ export default class CalendarPlugin extends Plugin {
     clearICloudDiagnostics();
     for(const calendar of this.settings.calendars)delete calendar.icloudHref;
     delete this.settings.icloud;
-    if(this.settings.extensions){delete this.settings.extensions.icloudCalendars;delete this.settings.extensions.icloudPushMap;delete this.settings.extensions.focusPendingOps;}
+    if(this.settings.extensions){delete this.settings.extensions.icloudCalendars;delete this.settings.extensions.icloudPushMap;delete this.settings.extensions.icloudPendingPushes;delete this.settings.extensions.focusPendingOps;}
     if(save){await this.saveData(this.settings);this.refreshViews();}
   }
   disconnectICloud(save=true):void {void this.clearAllICloud(save);}
@@ -174,32 +174,56 @@ export default class CalendarPlugin extends Plugin {
     return calendars;
   }
   private liveICloudBase():string|undefined {return this.icloudCache()[0]?.href||this.settings.icloud?.homeUrl||this.settings.icloud?.calendars?.[0];}
-  private queueICloudSync(event:CalendarEvent):void {this.icloudQueue=this.icloudQueue.then(()=>this.syncICloudEvent(event)).catch(error=>{new Notice('iCloud push: '+(error instanceof Error?error.message:String(error)),9000);});}
-  private queueICloudDelete(event:CalendarEvent):void {this.icloudQueue=this.icloudQueue.then(()=>this.deleteICloudCopy(event)).catch(error=>{new Notice('iCloud delete: '+(error instanceof Error?error.message:String(error)),9000);});}
-  private async deleteICloudCopy(event:CalendarEvent,sharedMap?:Record<string,{href:string;updated:string}>):Promise<void> {
-    const account=this.settings.icloud,map=sharedMap||pushMap(this.settings.extensions),entry=map[event.id];if(!entry)return;const password=this.getICloudPassword();if(!account||!password)return;
+  private isICloudLinkedEvent(event:CalendarEvent):boolean {
+    const account=this.settings.icloud;if(!account?.appleId||shouldStayLocal(event)||event.readOnly)return false;
+    const cal=this.settings.calendars.find(c=>c.id===event.calendar);
+    return !!cal?.icloudHref;
+  }
+  private async markPendingPush(id:string,op:'upsert'|'delete'):Promise<void> {
+    const pending=pendingPushMap(this.settings.extensions);
+    pending[id]={op,updated:new Date().toISOString()};
+    this.settings.extensions=withPendingPushMap(this.settings.extensions,pending);
+    await this.saveData(this.settings);
+  }
+  private async clearPendingPush(id:string):Promise<void> {
+    const pending=pendingPushMap(this.settings.extensions);
+    if(!pending[id])return;
+    delete pending[id];
+    this.settings.extensions=withPendingPushMap(this.settings.extensions,pending);
+    await this.saveData(this.settings);
+  }
+  private queueICloudSync(event:CalendarEvent):void {this.icloudQueue=this.icloudQueue.then(async()=>{await this.syncICloudEvent(event);}).catch(error=>{new Notice('iCloud push: '+(error instanceof Error?error.message:String(error)),9000);});}
+  private queueICloudDelete(event:CalendarEvent):void {this.icloudQueue=this.icloudQueue.then(async()=>{await this.deleteICloudCopy(event);}).catch(error=>{new Notice('iCloud delete: '+(error instanceof Error?error.message:String(error)),9000);});}
+  private async deleteICloudCopy(event:CalendarEvent,sharedMap?:Record<string,{href:string;updated:string}>):Promise<boolean> {
+    const account=this.settings.icloud,map=sharedMap||pushMap(this.settings.extensions),entry=map[event.id];if(!entry){if(!sharedMap)await this.clearPendingPush(event.id);return true;}const password=this.getICloudPassword();if(!account||!password)return false;
     if(!this.icloudCache().length){try{await this.testICloud();}catch{/* fall back to homeUrl/stored origin */}}
     try{await deleteICloudEvent(account,password,entry.href,this.liveICloudBase());}
     catch(error){
       try{await this.testICloud();await deleteICloudEvent(account,password,entry.href,this.liveICloudBase());}
       catch{throw error;}
     }
-    delete map[event.id];if(!sharedMap){this.settings.extensions=withPushMap(this.settings.extensions,map);await this.saveData(this.settings);}
+    delete map[event.id];
+    if(!sharedMap){
+      const pending=pendingPushMap(this.settings.extensions);delete pending[event.id];
+      this.settings.extensions=withPendingPushMap(withPushMap(this.settings.extensions,map),pending);
+      await this.saveData(this.settings);
+    }
+    return true;
   }
-  private async syncICloudEvent(event:CalendarEvent,sharedMap?:Record<string,{href:string;updated:string}>,explicitTarget?:ICloudCalendar):Promise<void> {
+  private async syncICloudEvent(event:CalendarEvent,sharedMap?:Record<string,{href:string;updated:string}>,explicitTarget?:ICloudCalendar):Promise<boolean> {
     const account=this.settings.icloud,selected=account?.calendars||[],password=this.getICloudPassword();
     if(event.readOnly||!account?.appleId||(!explicitTarget&&!selected.length)){
       recordICloudNote('PUSH-SKIP',event.calendar,0,`readOnly=${!!event.readOnly} hasAppleId=${!!account?.appleId} selected=${selected.length}`,account||{});
-      return;
+      return false;
     }
     const localCal=this.settings.calendars.find(c=>c.id===event.calendar);
     if(!password){
       const isCloudTarget=!!explicitTarget||!!localCal?.icloudHref;
       recordICloudNote('PUSH-SKIP',event.calendar,0,`missing-password isCloudTarget=${isCloudTarget}`,account);
       if(isCloudTarget&&!sharedMap)new Notice('Saved locally. Enter your iCloud app-specific password on this device in Settings → iCloud Calendar to sync to Apple Calendar.',9000);
-      return;
+      return false;
     }
-    const map=sharedMap||pushMap(this.settings.extensions);if(shouldStayLocal(event)){await this.deleteICloudCopy(event,sharedMap);return;}
+    const map=sharedMap||pushMap(this.settings.extensions);if(shouldStayLocal(event)){return await this.deleteICloudCopy(event,sharedMap);}
     let cached=this.icloudCache();
     if(!cached.length){try{cached=await this.testICloud();}catch{/* use empty cache */}}
     let target=explicitTarget||targetICloudCalendar(event,localCal?.name||event.calendar,cached,selected,localCal?.icloudHref);
@@ -217,7 +241,7 @@ export default class CalendarPlugin extends Plugin {
     }
     if(!target){
       recordICloudNote('PUSH-SKIP',event.calendar,0,`no-target cal=${localCal?.name||event.calendar} icloudHref=${localCal?.icloudHref||'none'} cached=${cached.length} selected=${selected.length}`,account);
-      return;
+      return false;
     }
     const old=map[event.id];
     let href:string|undefined=old?.href;
@@ -246,7 +270,13 @@ export default class CalendarPlugin extends Plugin {
       event.icsUid=eventUid(event);
       try{await this.savePulledEvent(event);}catch{/* best-effort local UID persist */}
     }
-    map[event.id]={href,updated:new Date().toISOString()};if(!sharedMap){this.settings.extensions=withPushMap(this.settings.extensions,map);await this.saveData(this.settings);}
+    map[event.id]={href,updated:new Date().toISOString()};
+    if(!sharedMap){
+      const pending=pendingPushMap(this.settings.extensions);delete pending[event.id];
+      this.settings.extensions=withPendingPushMap(withPushMap(this.settings.extensions,map),pending);
+      await this.saveData(this.settings);
+    }
+    return true;
   }
   async focusSave(event:CalendarEvent):Promise<void> {this.suppressICloudPush=true;try{await this.store.save(event);}finally{this.suppressICloudPush=false;}}
   async focusRemove(event:CalendarEvent):Promise<void> {this.suppressICloudPush=true;try{await this.store.remove(event);}finally{this.suppressICloudPush=false;}}
@@ -310,7 +340,7 @@ export default class CalendarPlugin extends Plugin {
     });
     this.icloudQueue=run.then(()=>undefined,()=>undefined);return run;
   }
-  async focusDelete(id:string):Promise<void> {const run=this.icloudQueue.then(()=>this.deleteICloudCopy({id} as CalendarEvent));this.icloudQueue=run.then(()=>undefined,()=>undefined);return run;}
+  async focusDelete(id:string):Promise<void> {const run=this.icloudQueue.then(async()=>{await this.deleteICloudCopy({id} as CalendarEvent);});this.icloudQueue=run.then(()=>undefined,()=>undefined);return run;}
   async ensureNamedCalendar(name:string):Promise<string> {const before=this.settings.calendars.length,id=this.calendarIdForICloud(name);if(this.settings.calendars.length!==before)await this.saveData(this.settings);return id;}
   private yieldToUi():Promise<void> {return new Promise(resolve=>window.setTimeout(resolve,0));}
   async syncICloudNow():Promise<void> {
@@ -433,8 +463,22 @@ export default class CalendarPlugin extends Plugin {
       try{discovered=await this.testICloud();refreshed=true;}
       catch(error){if(!discovered.length)throw error;}
     }
-    const rawEvents=await this.store.list(),map=pushMap(this.settings.extensions),beforeCalendars=JSON.stringify(this.settings.calendars),beforeMap=JSON.stringify(map),seenHrefs=new Set<string>(),syncTime=new Date().toISOString(),focusDeletes=new Set((Array.isArray(this.settings.extensions?.focusPendingOps)?this.settings.extensions.focusPendingOps:[]).filter(item=>item&&typeof item==='object'&&(item as {kind?:string}).kind==='delete').map(item=>String((item as {id?:string}).id||'')));let changed=false;
+    const rawEvents=await this.store.list(),map=pushMap(this.settings.extensions),pending=pendingPushMap(this.settings.extensions),beforeCalendars=JSON.stringify(this.settings.calendars),beforeMap=JSON.stringify(map),beforePending=JSON.stringify(pending),seenHrefs=new Set<string>(),seenUids=new Set<string>(),syncTime=new Date().toISOString(),focusDeletes=new Set((Array.isArray(this.settings.extensions?.focusPendingOps)?this.settings.extensions.focusPendingOps:[]).filter(item=>item&&typeof item==='object'&&(item as {kind?:string}).kind==='delete').map(item=>String((item as {id?:string}).id||'')));let changed=false;
     const {unique:events,duplicates}=dedupeEventsByUid(rawEvents,new Set(Object.keys(map)));
+    // Flush any durable pending local pushes before pulling so failed/offline/mid-update edits reach Apple first.
+    for(const [id,entry] of Object.entries({...pending})){
+      try{
+        if(entry.op==='delete'){
+          if(await this.deleteICloudCopy({id} as CalendarEvent,map))delete pending[id];
+        }else{
+          const local=events.find(e=>e.id===id);
+          if(!local){delete pending[id];continue;}
+          if(await this.syncICloudEvent(local,map))delete pending[id];
+        }
+      }catch(error){
+        recordICloudNote('PENDING-RETRY-FAIL',id,0,error instanceof Error?error.message:String(error),account);
+      }
+    }
     const byUid=new Map<string,CalendarEvent>();for(const event of events)byUid.set(normalizedEventUid(event),event);
     const bySig=new Map<string,CalendarEvent>();for(const event of events)if(!event.icsUid)bySig.set(eventContentSignature(event),event);
     this.suppressVaultRefresh=true;
@@ -500,7 +544,9 @@ export default class CalendarPlugin extends Plugin {
         seenHrefs.add(itemKey);
         if(item.rawIcs)this.icloudRawIcs.set(itemKey,item.rawIcs);
         const remote=item.events[0];if(!remote)continue;
-        const uid=normalizedEventUid(remote),existingEntry=Object.entries(map).find(([,entry])=>iCloudCalendarKey(entry.href)===itemKey),sigKey=eventContentSignature({...remote,calendar:calId}),local=byUid.get(uid)||events.find(event=>event.id===existingEntry?.[0])||bySig.get(sigKey);
+        const uid=normalizedEventUid(remote);
+        seenUids.add(uid);
+        const existingEntry=Object.entries(map).find(([,entry])=>iCloudCalendarKey(entry.href)===itemKey),sigKey=eventContentSignature({...remote,calendar:calId}),local=byUid.get(uid)||events.find(event=>event.id===existingEntry?.[0])||bySig.get(sigKey);
         if(existingEntry&&focusDeletes.has(existingEntry[0]))continue;
         if(!local){
           remote.id=crypto.randomUUID();remote.calendar=calId;
@@ -508,6 +554,7 @@ export default class CalendarPlugin extends Plugin {
         }
         bySig.delete(sigKey);
         byUid.set(uid,local);
+        if(pending[local.id]?.op==='upsert')continue;
         remote.id=local.id;remote.path=local.path;remote.source=local.source;remote.calendar=calId;
         for(const key of ['list','starred','archived','created','order','taskDone'] as const)Object.assign(remote,{[key]:local[key]});
         const entry=map[local.id];if(entry)entry.href=item.href;else map[local.id]={href:item.href,updated:syncTime};
@@ -515,17 +562,40 @@ export default class CalendarPlugin extends Plugin {
         await this.savePulledEvent(remote);map[local.id]={href:item.href,updated:syncTime};Object.assign(local,remote);changed=true;
       }
     }
+    // Push any local Sunrise-created events on enabled iCloud calendars that have never reached Apple yet.
+    for(const local of events){
+      if(map[local.id]||local.readOnly||shouldStayLocal(local))continue;
+      if(seenUids.has(normalizedEventUid(local)))continue;
+      if(local.icsUid&&!local.icsUid.toLowerCase().endsWith('@sunrise.local'))continue;
+      const localCal=this.settings.calendars.find(c=>c.id===local.calendar);
+      if(!localCal?.icloudHref||!syncedKeys.has(iCloudCalendarKey(localCal.icloudHref)))continue;
+      try{
+        if(await this.syncICloudEvent(local,map))delete pending[local.id];
+      }catch(error){
+        recordICloudNote('ORPHAN-PUSH-FAIL',local.id,0,error instanceof Error?error.message:String(error),account);
+      }
+    }
+    const liveBase=discovered[0]?.href||this.liveICloudBase();
     for(const [id,entry] of Object.entries(map)){
-      const entryKey=iCloudCalendarKey(entry.href);
-      if(seenHrefs.has(entryKey)||!Array.from(syncedKeys).some(key=>entryKey.startsWith(key)))continue;
-      const local=events.find(event=>event.id===id);if(!local){delete map[id];continue;}
-      const pushed=Date.parse(entry.updated||'')||0;
-      if(pushed&&Date.now()-pushed<15000)continue;
-      await this.removePulledEvent(local);delete map[id];changed=true;
+      const local=events.find(event=>event.id===id);
+      if(!local){
+        const entryKey=iCloudCalendarKey(entry.href);
+        if(!seenHrefs.has(entryKey)&&Array.from(syncedKeys).some(key=>entryKey.startsWith(key+'/')))delete map[id];
+        continue;
+      }
+      if(!shouldProbeMissingLocalEvent({entryHref:entry.href,entryUpdated:entry.updated,local,seenHrefs,seenUids,syncedKeys,pending}))continue;
+      // Only remove a local event after a direct 404/410 probe confirms Apple truly deleted it.
+      const status=await probeICloudEventExists(account,password,entry.href,liveBase);
+      if(status==='deleted'){
+        await this.removePulledEvent(local);delete map[id];changed=true;
+      }
     }
     }finally{this.suppressVaultRefresh=false;}
     const calendarsChanged=beforeCalendars!==JSON.stringify(this.settings.calendars);
-    if(calendarsChanged||beforeMap!==JSON.stringify(map)){this.settings.extensions=withPushMap(this.settings.extensions,map);await this.saveData(this.settings);}
+    if(calendarsChanged||beforeMap!==JSON.stringify(map)||beforePending!==JSON.stringify(pending)){
+      this.settings.extensions=withPendingPushMap(withPushMap(this.settings.extensions,map),pending);
+      await this.saveData(this.settings);
+    }
     if(changed||calendarsChanged)this.refreshViews();
   }
   refreshViews(): void { this.app.workspace.getLeavesOfType(VIEW_TYPE).forEach(leaf=>{if(leaf.view instanceof CalendarView) void leaf.view.reload();}); }

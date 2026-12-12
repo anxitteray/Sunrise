@@ -1,8 +1,8 @@
 import { requestUrl } from 'obsidian';
 import { CalendarEvent } from './model';
 import { ICloudAccount, ICloudCalendar, parentCalendarHome, parseCalendarList, parseCalendarResponses, parseHrefInside, resolveICloudUrl, shouldStayLocal } from './icloud-core';
-export { targetICloudCalendar, shouldStayLocal, iCloudEventHash, maskAppleId, mapAppleColorToSunrise, iCloudCalendarKey, resolveICloudUrl, isICloudCalendarHidden, resolveFocusICloudCalendar, normalizedEventUid, eventContentSignature, dedupeEventsByUid } from './icloud-core';
-export type { ICloudAccount, ICloudCalendar } from './icloud-core';
+export { targetICloudCalendar, shouldStayLocal, iCloudEventHash, maskAppleId, mapAppleColorToSunrise, iCloudCalendarKey, resolveICloudUrl, isICloudCalendarHidden, resolveFocusICloudCalendar, normalizedEventUid, eventContentSignature, dedupeEventsByUid, pendingPushMap, withPendingPushMap, shouldProbeMissingLocalEvent } from './icloud-core';
+export type { ICloudAccount, ICloudCalendar, PendingPushEntry } from './icloud-core';
 import { exportIcs, eventUid, parseIcs, patchIcs } from './ics';
 
 export interface PushMapEntry {href:string;updated:string}
@@ -71,6 +71,19 @@ export async function discoverICloudCalendars(account:ICloudAccount,password:str
 export async function probeICloudCalendar(account:ICloudAccount,password:string,calendar:ICloudCalendar):Promise<void> {
  await dav(account,password,calendar.href,`<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>`,'0','PROPFIND');
 }
+export async function probeICloudEventExists(account:ICloudAccount,password:string,href:string,currentBaseHref?:string):Promise<'exists'|'deleted'|'unknown'> {
+ const url=resolveICloudUrl(href,currentBaseHref);
+ try{
+  const response=await timedRequest({url,method:'GET',headers:{Authorization:auth(account,password),Accept:'text/calendar'},throw:false});
+  record('PROBE-GET',url,response.status,response.text,account);
+  if(response.status===404||response.status===410)return 'deleted';
+  if(response.status>=200&&response.status<300)return 'exists';
+  return 'unknown';
+ }catch(error){
+  record('PROBE-ERR',url,0,error instanceof Error?error.message:String(error),account);
+  return 'unknown';
+ }
+}
 
 export interface ICloudRemoteItem {href:string;etag:string;calendar:ICloudCalendar;events:CalendarEvent[];rawIcs:string}
 export async function fetchICloudEvents(account:ICloudAccount,password:string,calendar:ICloudCalendar):Promise<ICloudRemoteItem[]> {
@@ -78,8 +91,13 @@ export async function fetchICloudEvents(account:ICloudAccount,password:string,ca
  const {text}=await dav(account,password,calendar.href,body,'1','REPORT');
  const items:ICloudRemoteItem[]=[];
  for(const row of parseCalendarResponses(text)){
+   const itemHref=absolute(calendar.href,row.href);
    const parsed=parseIcs(row.data,'personal',true);
-   for(const event of parsed.events)items.push({href:absolute(calendar.href,row.href),etag:row.etag,calendar,events:[event],rawIcs:row.data});
+   if(!parsed.events.length){
+     items.push({href:itemHref,etag:row.etag,calendar,events:[],rawIcs:row.data});
+     continue;
+   }
+   for(const event of parsed.events)items.push({href:itemHref,etag:row.etag,calendar,events:[event],rawIcs:row.data});
  }
  return items;
 }
@@ -97,7 +115,7 @@ export async function createICloudCalendar(account:ICloudAccount,password:string
 }
 
 export async function pushICloudEvent(account:ICloudAccount,password:string,calendar:ICloudCalendar,event:CalendarEvent,previousHref?:string,fallbackRawIcs?:string):Promise<{href:string;rawIcs:string}> {
- const uid=eventUid(event),filename=encodeURIComponent(uid.replace(/[^\w@.-]/g,'_'))+'.ics';
+ const uid=eventUid(event),filename=uid.replace(/[^\w@.-]/g,'_')+'.ics';
  const href=previousHref?resolveICloudUrl(previousHref,calendar.href):new URL(filename,calendar.href.endsWith('/')?calendar.href:calendar.href+'/').toString();
  let baseIcs=fallbackRawIcs;
  if(previousHref){
