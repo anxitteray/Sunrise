@@ -709,7 +709,11 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .is-mobile .rise-app .rise-note-cover,.rise-app.rise-compact .rise-note-cover {max-height:120px;}
 .rise-note-preview img,.rise-note-preview .image-embed {max-width:100%;height:auto;}
 .rise-note-preview .image-embed img {object-fit:contain;}
-.rise-note-preview ul.contains-task-list {list-style:none!important;padding-left:0!important;margin-left:0!important;}
+.rise-note-preview ul,.rise-note-preview ul.contains-task-list {list-style:none!important;padding-left:0!important;margin-left:0!important;}
+.rise-note-preview ul ul {padding-left:18px!important;}
+.rise-note-preview .list-bullet {display:none!important;}
+.rise-note-preview ul li:not(.task-list-item) {display:flex!important;align-items:flex-start!important;gap:8px!important;list-style:none!important;margin-left:0!important;padding-left:0!important;}
+.rise-note-preview ul li:not(.task-list-item)::before {content:'•';color:var(--r-muted);width:15px;min-width:15px;flex:0 0 15px;text-align:center;line-height:inherit;}
 .rise-note-preview li.task-list-item {display:flex!important;align-items:flex-start!important;gap:8px!important;list-style:none!important;margin-left:0!important;padding-left:0!important;}
 .rise-note-preview input.task-list-item-checkbox,.rise-note-preview input[type="checkbox"] {width:15px!important;height:15px!important;min-width:15px!important;min-height:15px!important;margin:3px 8px 0 0!important;padding:0!important;vertical-align:middle!important;flex:0 0 15px!important;accent-color:var(--r-purple,#7161ec);cursor:pointer;}
 .rise-note-preview li.task-list-item input.task-list-item-checkbox {margin-right:0!important;}
