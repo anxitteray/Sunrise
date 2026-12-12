@@ -3,4 +3,5 @@ main.js
 dist/
 artifacts/
 test-vault/
+.release-gate/
 *.log
