@@ -1,4 +1,4 @@
-import { TFile } from 'obsidian';
+import { TFile, setIcon } from 'obsidian';
 import type CalendarPlugin from '../calendar-plugin';
 import type { CalendarExtension, CalendarExtensionContext } from '../extensions';
 import { dateKey, isTaskDone, occursOn, taskTitle } from '../model';
@@ -34,7 +34,7 @@ export class WorkspaceHost implements CalendarExtension {
     const keepFull=!context.compact&&this.options.tasks&&this.fullTasks&&page!=='calendar';
     if(page===this.current()&&keepFull===this.fullTasks)return;
     const leavingFull=!context.compact&&this.fullTasks&&page==='calendar';
-    const order=['calendar','tasks','notes'];const direction=Math.sign(order.indexOf(page)-order.indexOf(this.current()));
+    const order=['calendar','tasks','notes','focus'];const direction=Math.sign(order.indexOf(page)-order.indexOf(this.current()));
     context.navigate(()=>{this.active=page;this.fullTasks=keepFull;},{kind:context.compact||leavingFull?'page':'panel',direction:context.compact?direction:1});
   }
   private icons(parent:HTMLElement,context:CalendarExtensionContext,calendar:boolean):void {
@@ -52,12 +52,17 @@ export class WorkspaceHost implements CalendarExtension {
     const page=this.current(),full=!context.compact&&this.options.tasks&&this.fullTasks;
     if((!context.compact&&!full)||(!full&&page==='calendar'))return false;
     const heading=full?'tasks':page;
-    const header=parent.createEl('header',{cls:'rise-workspace-toolbar'});header.createEl('h2',{text:heading==='tasks'?'Tasks':heading==='notes'?'Notes':'Focus'});this.icons(header,context,true);
-    if(heading!=='focus')action(header,heading==='tasks'?'Add a task':'New note',()=>{if(heading==='tasks')context.newTask(this.tasks.selectedList());else{this.notes.create();context.refresh();this.notes.focusBody();}},'plus','rise-primary');
-    if(full)this.tasks.renderBoardSearch(header);
+    const header=parent.createEl('header',{cls:'rise-workspace-toolbar'+(context.compact?' is-mobile-minimal':'')});header.createEl('h2',{text:heading==='tasks'?'Tasks':heading==='notes'?'Notes':'Focus'});
+    if(!context.compact){
+      this.icons(header,context,true);
+      if(heading!=='focus')action(header,heading==='tasks'?'Add a task':'New note',()=>{if(heading==='tasks')context.newTask(this.tasks.selectedList());else{this.notes.create();context.refresh();this.notes.focusBody();}},'plus','rise-primary');
+      if(full)this.tasks.renderBoardSearch(header);
+    }
     action(header,'Change appearance',context.changeTheme,'sun-moon');return true;
   }
-  renderNavigation(parent:HTMLElement,context:CalendarExtensionContext):void {if(context.compact)this.icons(parent,context,true);}
+  renderNavigation(_parent:HTMLElement,_context:CalendarExtensionContext):void {
+    // On mobile (compact), workspace navigation lives in the bottom tab bar (renderFooter).
+  }
   renderBody(parent:HTMLElement,context:CalendarExtensionContext):boolean {
     const page=this.current(),full=!context.compact&&this.options.tasks&&this.fullTasks;
     if((!context.compact&&!full)||(!full&&page==='calendar'))return false;
@@ -73,16 +78,43 @@ export class WorkspaceHost implements CalendarExtension {
     const rail=parent.createEl('aside',{cls:'rise-workspace-rail',attr:{'aria-label':'Sunrise side panel'}});this.icons(rail,context,false);
   }
   renderFooter(parent:HTMLElement,context:CalendarExtensionContext):void {
-    if(!context.compact||context.editorOpen||!this.options.tasks||this.current()!=='calendar')return;
-    const today=dateKey(new Date()),tasks=context.events.filter(event=>taskTitle(event.title).task&&!event.archived&&occursOn(event,today)),open=tasks.filter(event=>!isTaskDone(event));
-    const drawer=parent.createEl('section',{cls:'rise-today-drawer'+(this.drawer?' is-open':'')});
-    const handle=action(drawer,`Today's tasks · ${open.length}`,()=>{this.drawer=!this.drawer;context.refresh({kind:'drawer'});},undefined,'rise-today-handle');handle.setAttribute('aria-expanded',String(this.drawer));
-    let start:number|undefined;
-    handle.addEventListener('touchstart',event=>{if(event.touches.length===1)start=event.touches[0].clientY;},{passive:true});
-    handle.addEventListener('touchend',event=>{if(start===undefined)return;const touch=event.changedTouches[0];if(!touch){start=undefined;return;}const delta=touch.clientY-start;start=undefined;if(Math.abs(delta)>18){event.preventDefault();this.drawer=delta<0;context.refresh({kind:'drawer'});}});
-    if(!this.drawer)return;
-    const list=drawer.createDiv({cls:'rise-today-list'});if(!tasks.length)list.createDiv({cls:'rise-workspace-empty',text:'Nothing due today. A little breathing room.'});
-    for(const task of tasks)this.tasks.renderTask(list,task,context);
-    action(drawer,'Open Tasks',()=>this.navigate('tasks',context),undefined,'rise-text-button');
+    if(!context.compact)return;
+    const hideChrome=context.editorOpen||this.notes.hasDraft()||this.notes.editing();
+    if(hideChrome)return;
+    const page=this.current();
+    const dock=parent.createDiv({cls:'rise-bottom-dock'});
+    if(page!=='focus'){
+      const fabLabel=page==='calendar'?'Schedule a new event':page==='tasks'?'Add a task':'New note';
+      const fab=dock.createEl('button',{cls:'rise-mobile-fab',attr:{type:'button','aria-label':fabLabel,title:fabLabel}});
+      setIcon(fab,'plus');
+      fab.addEventListener('click',()=>{
+        if(page==='calendar')context.newEvent();
+        else if(page==='tasks')context.newTask(this.tasks.selectedList());
+        else{this.notes.create();context.refresh();this.notes.focusBody();}
+      });
+    }
+    if(this.options.tasks||this.options.notes){
+      const nav=dock.createEl('nav',{cls:'rise-bottom-nav',attr:{'aria-label':'Sunrise pages'}});
+      for(const [id,label,icon] of [['calendar','Calendar','calendar-days'],['tasks','Tasks','list-checks'],['notes','Notes','sticky-note'],['focus','Focus','timer']] as const){
+        if(id==='tasks'&&!this.options.tasks||id==='notes'&&!this.options.notes)continue;
+        const selected=page===id;
+        const tab=nav.createEl('button',{cls:'rise-bottom-tab'+(selected?' is-active':''),attr:{type:'button','aria-label':label,'aria-pressed':String(selected),...(selected?{'aria-current':'page'}:{})}});
+        const iconWrap=tab.createSpan({cls:'rise-bottom-tab-icon'});
+        setIcon(iconWrap,icon);
+        tab.createSpan({cls:'rise-bottom-tab-label',text:label});
+        tab.addEventListener('click',()=>this.navigate(id,context));
+      }
+    }
+    // Auto-hide bottom dock on downward scroll so stacked Obsidian mobile bars never feel cramped.
+    const scroller=parent.querySelector<HTMLElement>('.rise-workspace-page,.rise-month-wrap,.rise-grid-scroll,.rise-agenda');
+    if(scroller){
+      let lastY=scroller.scrollTop;
+      scroller.addEventListener('scroll',()=>{
+        const y=scroller.scrollTop;
+        if(y<=12||y<lastY-8)dock.removeClass('is-scroll-hidden');
+        else if(y>lastY+16&&y>48)dock.addClass('is-scroll-hidden');
+        lastY=y;
+      },{passive:true});
+    }
   }
 }

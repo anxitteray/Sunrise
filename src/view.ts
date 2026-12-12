@@ -89,7 +89,7 @@ export class CalendarView extends ItemView {
     if(!this.root?.isConnected)return;const bounds=this.root.getBoundingClientRect();const viewport=window.visualViewport;
     const keyboard=keyboardInset(bounds.bottom,viewport?viewport.offsetTop+viewport.height:window.innerHeight);
     let inset=Platform.isMobile?0:12;
-    for(const overlay of Array.from(document.querySelectorAll<HTMLElement>('.status-bar,.embedded-backlinks'))){if(this.root.contains(overlay))continue;const rect=overlay.getBoundingClientRect();if(rect.height>0&&Math.min(bounds.right,rect.right)-Math.max(bounds.left,rect.left)>20&&rect.top>bounds.top&&rect.top<bounds.bottom&&rect.bottom>=bounds.bottom-3)inset=Math.max(inset,bounds.bottom-rect.top+12);}
+    for(const overlay of Array.from(document.querySelectorAll<HTMLElement>('.status-bar,.embedded-backlinks,.mobile-navbar'))){if(this.root.contains(overlay))continue;const rect=overlay.getBoundingClientRect();if(rect.height>0&&Math.min(bounds.right,rect.right)-Math.max(bounds.left,rect.left)>20&&rect.top>bounds.top&&rect.top<bounds.bottom&&rect.bottom>=bounds.bottom-3)inset=Math.max(inset,bounds.bottom-rect.top+(overlay.classList.contains('mobile-navbar')?0:12));}
     const set=(name:string,value:number)=>{const text=Math.round(value)+'px';if(this.root.style.getPropertyValue(name)!==text)this.root.style.setProperty(name,text);};
     set('--rise-host-inset',inset);set('--rise-keyboard-inset',keyboard);
     const hostStyle=getComputedStyle(document.body);const sides=Platform.isMobile?horizontalInsets(bounds,window.innerWidth,parseFloat(hostStyle.getPropertyValue('--safe-area-inset-left'))||0,parseFloat(hostStyle.getPropertyValue('--safe-area-inset-right'))||0):{left:0,right:0};
@@ -173,7 +173,7 @@ export class CalendarView extends ItemView {
   private extensionContext():CalendarExtensionContext {
     return {compact:this.compact,editorOpen:!!this.editor,events:this.events,calendars:this.calendars,owner:this,
       refresh:motion=>this.render(false,motion),navigate:(change,motion)=>{if(this.dirty()){new Notice('Save or close the current draft first.');return;}change();this.editor=null;this.render(false,motion);},
-      openEvent:event=>this.openEditor(event),newTask:list=>this.newTask(list),saveEvent:event=>this.persist(event),changeTheme:()=>this.cycleTheme()};
+      openEvent:event=>this.openEditor(event),newEvent:()=>this.newEvent(),newTask:list=>this.newTask(list),saveEvent:event=>this.persist(event),changeTheme:()=>this.cycleTheme()};
   }
   async reload(): Promise<void> {
     const token=++this.loading;
@@ -303,7 +303,9 @@ export class CalendarView extends ItemView {
       button(nav,'Next',()=>this.navigate(1),'rise-icon','chevron-right');
     }
     const actions=top.createDiv({cls:'rise-toolbar-actions'});
-    const schedule=button(actions,'Schedule',()=>this.newEvent(),'rise-primary rise-schedule','plus');if(!this.compact)schedule.createSpan({text:'Schedule'});schedule.setAttribute('aria-label','Schedule a new event');schedule.title='Schedule a new event';
+    if(!this.compact||!this.extension){
+      const schedule=button(actions,'Schedule',()=>this.newEvent(),'rise-primary rise-schedule','plus');if(!this.compact)schedule.createSpan({text:'Schedule'});schedule.setAttribute('aria-label','Schedule a new event');schedule.title='Schedule a new event';
+    }
     if(this.compact){
       const search=button(actions,'Find an event or task',()=>this.showSearch(),'rise-icon rise-find','search');
       search.setAttribute('aria-expanded',String(this.searchOpen||!!this.query));
