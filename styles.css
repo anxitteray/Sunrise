@@ -234,7 +234,7 @@
 }
 /* Respond to the actual Obsidian pane width, not just the browser viewport. */
 .rise-compact .rise-sidebar,.rise-compact .rise-subtitle-note,.rise-compact .rise-mode {display:none;}
-.rise-compact .rise-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:36px 34px;gap:0 4px;padding:4px 12px 0;}
+.rise-compact .rise-toolbar {display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:38px;align-items:center;gap:0 4px;padding:4px 12px 2px;min-height:42px;}
 .rise-compact .rise-toolbar-date {grid-column:1;grid-row:1;gap:7px;}
 .rise-compact .rise-toolbar h2 {font-size:var(--r-type-subheading);}
 .rise-compact .rise-year {font-size:var(--r-type-button);}
@@ -337,7 +337,7 @@ body.is-phone.is-floating-nav:not(.is-hidden-nav) .rise-app.rise-keyboard-visibl
 .rise-compact .rise-inspector {height:auto;bottom:var(--rise-nav-inset,0px);}
 /* ResizeObserver selects this from the actual pane height, including rotation. */
 .rise-short .rise-main {display:flex;flex-direction:column;}
-.rise-short .rise-toolbar {gap:0 6px;padding:2px 10px 0;grid-template-rows:36px 36px;min-height:74px;}
+.rise-short .rise-toolbar {gap:0 6px;padding:2px 10px;grid-template-rows:36px;min-height:40px;align-items:center;}
 .rise-short .rise-toolbar-date {flex-shrink:0;}
 .rise-short .rise-toolbar h2 {font-size:var(--r-type-subheading);letter-spacing:0;}
 .rise-short .rise-year,.rise-short .rise-subtitle {display:none;}
