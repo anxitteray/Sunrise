@@ -307,6 +307,7 @@ export class CalendarView extends ItemView {
       const schedule=button(actions,'Schedule',()=>this.newEvent(),'rise-primary rise-schedule','plus');if(!this.compact)schedule.createSpan({text:'Schedule'});schedule.setAttribute('aria-label','Schedule a new event');schedule.title='Schedule a new event';
     }
     if(this.compact){
+      this.renderMobileFilters(actions);
       const search=button(actions,'Find an event or task',()=>this.showSearch(),'rise-icon rise-find','search');
       search.setAttribute('aria-expanded',String(this.searchOpen||!!this.query));
     }else{
@@ -316,7 +317,6 @@ export class CalendarView extends ItemView {
     }
     const theme=button(actions,'Change appearance',()=>this.cycleTheme(),'rise-icon','sun-moon');theme.title=`Appearance: ${this.plugin.settings.theme}. Click to switch.`;
     if(this.compact){
-      this.renderMobileFilters(top);
       this.renderMobileControls();
     }else if(this.mode!=='month'){
       const sub=this.main.createDiv({cls:'rise-subtitle'});sub.createSpan({text:`${dateLabel(days[0],{month:'short',day:'numeric'})}${days.length>1?' – '+dateLabel(days[days.length-1],{month:'short',day:'numeric'}):''}`});sub.createSpan({text:'Your time, thoughtfully planned.',cls:'rise-subtitle-note'});
@@ -497,7 +497,7 @@ export class CalendarView extends ItemView {
     days.slice(0,7).forEach(day=>weekdays.createSpan({text:dateLabel(day,{weekday:'short'})}));
     const grid=month.createDiv({cls:'rise-month-grid'});grid.style.setProperty('--rise-weeks',String(days.length/7));
     for(let index=0;index<days.length;index+=7){const weekDays=days.slice(index,index+7),keys=weekDays.map(dateKey),spans=dateSpans(filtered,keys,calendarOrder(this.calendars));
-      const week=grid.createDiv({cls:'rise-month-week'}),limit=this.compact?5:6;week.style.setProperty('--rise-month-rows',String(limit));
+      const week=grid.createDiv({cls:'rise-month-week'}),limit=this.compact?2:6;week.style.setProperty('--rise-month-rows',String(limit));
       for(const day of weekDays){const key=dateKey(day);
       const cell=week.createDiv({cls:`rise-month-cell${day.getMonth()!==this.anchor.getMonth()?' is-outside':''}${key===dateKey(new Date())?' is-today':''}${key===dateKey(this.anchor)?' is-picked':''}${day.getDay()%6===0?' is-weekend':''}`,attr:{'data-date':key}});
       const head=cell.createDiv({cls:'rise-month-cell-head'});
