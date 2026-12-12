@@ -173,7 +173,7 @@ export class CalendarView extends ItemView {
   private extensionContext():CalendarExtensionContext {
     return {compact:this.compact,editorOpen:!!this.editor,events:this.events,calendars:this.calendars,owner:this,
       refresh:motion=>this.render(false,motion),navigate:(change,motion)=>{if(this.dirty()){new Notice('Save or close the current draft first.');return;}change();this.editor=null;this.render(false,motion);},
-      openEvent:event=>this.openEditor(event),newTask:list=>this.newTask(list),saveEvent:event=>this.persist(event),changeTheme:()=>this.cycleTheme()};
+      openEvent:event=>this.openEditor(event),newEvent:()=>this.newEvent(),newTask:list=>this.newTask(list),saveEvent:event=>this.persist(event),changeTheme:()=>this.cycleTheme()};
   }
   async reload(): Promise<void> {
     const token=++this.loading;
@@ -303,7 +303,9 @@ export class CalendarView extends ItemView {
       button(nav,'Next',()=>this.navigate(1),'rise-icon','chevron-right');
     }
     const actions=top.createDiv({cls:'rise-toolbar-actions'});
-    const schedule=button(actions,'Schedule',()=>this.newEvent(),'rise-primary rise-schedule','plus');if(!this.compact)schedule.createSpan({text:'Schedule'});schedule.setAttribute('aria-label','Schedule a new event');schedule.title='Schedule a new event';
+    if(!this.compact||!this.extension){
+      const schedule=button(actions,'Schedule',()=>this.newEvent(),'rise-primary rise-schedule','plus');if(!this.compact)schedule.createSpan({text:'Schedule'});schedule.setAttribute('aria-label','Schedule a new event');schedule.title='Schedule a new event';
+    }
     if(this.compact){
       const search=button(actions,'Find an event or task',()=>this.showSearch(),'rise-icon rise-find','search');
       search.setAttribute('aria-expanded',String(this.searchOpen||!!this.query));

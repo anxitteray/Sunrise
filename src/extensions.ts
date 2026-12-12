@@ -12,6 +12,7 @@ export interface CalendarExtensionContext {
   refresh:(motion?:MotionRequest)=>void;
   navigate:(change:()=>void,motion?:MotionRequest)=>void;
   openEvent:(event:CalendarEvent)=>void;
+  newEvent:()=>void;
   newTask:(list?:string)=>void;
   saveEvent:(event:CalendarEvent)=>Promise<boolean>;
   changeTheme:()=>void;
