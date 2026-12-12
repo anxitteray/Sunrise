@@ -1,7 +1,7 @@
 {
   "id": "sunrise",
   "name": "Sunrise",
-  "version": "0.10.47",
+  "version": "0.10.48",
   "minAppVersion": "1.6.6",
   "description": "A local Markdown calendar, Tasks and Notes. Compact tools, hashtag search, task sharing and external-agent reminder metadata. No account or cloud required.",
   "author": "lee",
