@@ -497,7 +497,7 @@ export class CalendarView extends ItemView {
     days.slice(0,7).forEach(day=>weekdays.createSpan({text:dateLabel(day,{weekday:'short'})}));
     const grid=month.createDiv({cls:'rise-month-grid'});grid.style.setProperty('--rise-weeks',String(days.length/7));
     for(let index=0;index<days.length;index+=7){const weekDays=days.slice(index,index+7),keys=weekDays.map(dateKey),spans=dateSpans(filtered,keys,calendarOrder(this.calendars));
-      const week=grid.createDiv({cls:'rise-month-week'}),limit=this.compact?2:6;week.style.setProperty('--rise-month-rows',String(limit));
+      const week=grid.createDiv({cls:'rise-month-week'}),limit=this.compact?5:6;week.style.setProperty('--rise-month-rows',String(limit));
       for(const day of weekDays){const key=dateKey(day);
       const cell=week.createDiv({cls:`rise-month-cell${day.getMonth()!==this.anchor.getMonth()?' is-outside':''}${key===dateKey(new Date())?' is-today':''}${key===dateKey(this.anchor)?' is-picked':''}${day.getDay()%6===0?' is-weekend':''}`,attr:{'data-date':key}});
       const head=cell.createDiv({cls:'rise-month-cell-head'});

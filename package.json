@@ -1,6 +1,6 @@
 {
   "name": "sunrise-obsidian",
-  "version": "0.10.46",
+  "version": "0.10.47",
   "private": true,
   "description": "A local-first, Rise-inspired calendar for Obsidian",
   "scripts": {
