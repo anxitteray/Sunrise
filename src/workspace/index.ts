@@ -10,7 +10,6 @@ import { noteSources } from './source-settings';
 import { action } from './ui';
 
 type Page='calendar'|'tasks'|'notes'|'focus';
-export type MobileBottomNavStyle='pill'|'bar';
 export function moduleOptions(plugin:CalendarPlugin):{tasks:boolean;notes:boolean} {const settings=plugin.settings.extensions??{};return {tasks:settings.tasks!==false,notes:settings.notes!==false};}
 
 /** Composition adapter: optional modules depend on calendar ports, never the reverse. */
@@ -18,12 +17,10 @@ export class WorkspaceHost implements CalendarExtension {
   private active:Page='calendar';
   private drawer=false;
   private fullTasks=false;
-  private bottomNavStyle:MobileBottomNavStyle='pill';
   private tasks:TasksModule;
   private notes:NotesModule;
   private focus:FocusModule;
   constructor(private plugin:CalendarPlugin){this.tasks=new TasksModule(plugin);this.notes=new NotesModule(plugin.app,new NoteStore(plugin.app,()=>noteSources(plugin)),()=>plugin.settings.theme,()=>plugin.settings.extensions?.noteFontSize==='large'?'large':'small',size=>{plugin.settings.extensions={...plugin.settings.extensions,noteFontSize:size};void plugin.saveSettings();});this.focus=new FocusModule(plugin);}
-  setBottomNavStyle(style:MobileBottomNavStyle):void {this.bottomNavStyle=style;}
   private get options(){return moduleOptions(this.plugin);}
   private current():Page {return this.active==='tasks'&&!this.options.tasks||this.active==='notes'&&!this.options.notes?'calendar':this.active;}
   owns(file:TFile):boolean {return this.options.notes&&this.notes.store.owns(file);}
@@ -85,7 +82,7 @@ export class WorkspaceHost implements CalendarExtension {
     const hideChrome=context.editorOpen||this.notes.hasDraft()||this.notes.editing();
     if(hideChrome)return;
     const page=this.current();
-    const dock=parent.createDiv({cls:`rise-bottom-dock rise-bottom-dock--${this.bottomNavStyle}`});
+    const dock=parent.createDiv({cls:'rise-bottom-dock'});
     if(page!=='focus'){
       const fabLabel=page==='calendar'?'Schedule a new event':page==='tasks'?'Add a task':'New note';
       const fab=dock.createEl('button',{cls:'rise-mobile-fab',attr:{type:'button','aria-label':fabLabel,title:fabLabel}});
@@ -97,7 +94,7 @@ export class WorkspaceHost implements CalendarExtension {
       });
     }
     if(this.options.tasks||this.options.notes){
-      const nav=dock.createEl('nav',{cls:`rise-bottom-nav rise-bottom-nav--${this.bottomNavStyle}`,attr:{'aria-label':'Sunrise pages'}});
+      const nav=dock.createEl('nav',{cls:'rise-bottom-nav',attr:{'aria-label':'Sunrise pages'}});
       for(const [id,label,icon] of [['calendar','Calendar','calendar-days'],['tasks','Tasks','list-checks'],['notes','Notes','sticky-note'],['focus','Focus','timer']] as const){
         if(id==='tasks'&&!this.options.tasks||id==='notes'&&!this.options.notes)continue;
         const selected=page===id;
